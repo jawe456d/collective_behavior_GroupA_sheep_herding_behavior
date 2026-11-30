@@ -3,6 +3,7 @@ package com.sheep_flock;
 import java.util.HashSet;
 import java.util.Set;
 import com.sheep_flock.Behaviours.Behaviour;
+import com.sheep_flock.Instincts.Grazing;
 import com.sheep_flock.geometry.*;
 import com.sheep_flock.ui.Drawer;
 
@@ -57,15 +58,63 @@ public abstract class Entity {
         return currentSpeed;
     }
 
+    public float getCurrentAngle() {
+        return currentAngle;
+    }
+
+    public void setSpeed(float speed) {
+        this.currentSpeed = speed;
+    }
+    public void setAngle(float angle) {
+        this.currentAngle = angle;
+    }
+
     public void setShape(Shape shape) {
         this.shape = shape;
         this.shape.updateAbsolutePosition(absoluteX, absoluteY);
     }
 
-    public void choose_action() {
+    public void choose_action_before() {
         float maxIntensity = Float.NEGATIVE_INFINITY;
         for (Behaviour behaviour : behaviours) {
             Action behaviourAction = behaviour.compute(this);
+            if (behaviourAction.intensity() > maxIntensity) {
+                currentBehaviour = behaviour;
+                currentAction = behaviourAction;
+                maxIntensity = behaviourAction.intensity();
+            }
+        }
+    }
+
+    public void choose_action() {
+        float bestIntensity = 0f;
+        Action bestAction = null;
+
+        for (Behaviour behaviour : behaviours) {
+            Action action = behaviour.compute(this);
+            if (action.intensity() <= 0f || action.intensity() < bestIntensity) {
+                continue;
+            }
+            if (bestAction != null && action.intensity() == bestIntensity) {
+                continue;                       // deterministic: first registered wins
+            }
+            currentBehaviour = behaviour;
+            bestAction = action;
+            bestIntensity = action.intensity();
+        }
+
+        if (bestAction != null) {
+            currentAction = bestAction;
+        } else if (currentAction == null) {
+            currentAction = new Action(currentAngle, 0f, 0f);
+        }
+        // else: nothing fired this frame -> keep the previous action
+    }
+
+    public void test_stop(){
+        float maxIntensity = Float.NEGATIVE_INFINITY;
+        for (Behaviour behaviour : behaviours) {
+            Action behaviourAction = Grazing.stop(this);
             if (behaviourAction.intensity() > maxIntensity) {
                 currentBehaviour = behaviour;
                 currentAction = behaviourAction;
@@ -109,8 +158,11 @@ public abstract class Entity {
         // Else, we decrease the speed following a cosinus relation
         float remainingAngleDiff = MathUtils.getShortestAngleDiff(this.currentAngle, desiredAngle);
 
-        float speedMultiplier = Math.max(0, (float) Math.cos(remainingAngleDiff));
-        currentSpeed *= speedMultiplier;
+        //float speedMultiplier = Math.max(0, (float) Math.cos(remainingAngleDiff));
+        //currentSpeed *= speedMultiplier;
+
+        float alignFactor = Math.max(0f, (float) Math.cos(remainingAngleDiff));
+        currentSpeed = Math.max(0f, currentSpeed - (1f - alignFactor) * maxDecceleration * deltaT);
 
         // 5. Applying new computed speed and angle to change the position
         float speedX = (float) (this.currentSpeed * Math.sin(this.currentAngle));

@@ -1,4 +1,4 @@
-# Sheep herding behaviour
+# Sheep Herding Behaviour
 ### Collective Behaviour, Group A, 2026/2027 Winter Semester
 
 * * *
@@ -7,92 +7,101 @@
 
 | Name               | GitHub account                                           |
 |--------------------|----------------------------------------------------------|
-| *Daurian Garnier* | [@Daurian-Garnier](https://github.com/daurian-garnier) |
-| *Kenny Weidemann*  | [@jawe456d](https://github.com/jawe456d)                         |
+| *Daurian Garnier*  | [@Daurian-Garnier](https://github.com/daurian-garnier)   |
+| *Kenny Weidemann*  | [@jawe456d](https://github.com/jawe456d)                 |
 
-* * * 
+* * *
 
-## Running the simulation
+## Running the Simulation
 
-You can execute `mvn clean javafx:run` in the terminal to run the simulation.
-Please note that before the end of the project, the simulation could be unfunctional.
+You can execute the simulation and launch the interactive JavaFX trajectory replay from the project root directory using Maven:
 
-* * * 
+```bash
+mvn clean javafx:run
+```
+
+Use JDK 17 or newer. The first run writes CSV files to `log/`; when
+`logging.compute_video` is enabled, the replay opens after the simulation
+finishes. Keep the working directory at the project root so both JSON
+configuration files and the generated log paths resolve correctly.
+
+In the replay window, use **Start/Stop** for playback, **Previous/Next** to
+step one frame at a time, or drag the timeline slider to seek.
+
+* **Configuration:** Simulation parameters (arena geometry, agent counts, behavioral weights, random seeds, and batch logging options) are configured in `parameters.json`. Visualization styles, entity dimensions, trajectory trails (`pencil`), and HUD overlays (`status`) are configured in `graphics_parameters.json`.
+* **Outputs:** Time-series metrics (`metrics_<condition>_seed<seed>.csv`) and individual agent trajectories (`trajectories_<condition>_seed<seed>.csv`) are exported to the `log/` directory for quantitative evaluation.
+* *Note: While active development is ongoing, certain experimental extensions may still be in progress.*
+
+* * *
 
 ## Project Description
 
-This project aims to simulate the collective behavior of sheep (*Ovis aries*) as they dynamically balance two primary behavioral instincts: grazing and escaping threats. When undisturbed, the herd disperses into smaller subgroups to maximize the available grazing area per individual. However, when a threat—such as a predator or a herding dog—approaches, an individual's startle response triggers a rapid "fast packing event" ([Ginelli et al., 2015](https://www.pnas.org/doi/10.1073/pnas.1503749112)), causing the sheep to tightly aggregate to reduce individual predation risk and flee together as a cohesive unit. During this evasion phase, the flock follows an oscillating, zig-zag trajectory while the herding dog continuously adapts its movement to steer and contain the group, as described in recent empirical modeling of sheep–border collie interactions ([*Communications Biology*, 2024](https://www.nature.com/articles/s42003-024-07245-8)). Once the perceived threat recedes and the herd settles down, this defensive flocking subsides and individuals gradually transition back to dispersed grazing. Grounded in these two foundational studies, our agent-based simulation is implemented in **Java**, leveraging its object-oriented architecture to encapsulate distinct behavioral states (grazing, startle/packing, and fleeing), local neighbor interactions, and adaptive predator–prey dynamics.
+This project investigates the collective behavior of domestic sheep (*Ovis aries*) as they dynamically balance conflicting ecological imperatives: spatial dispersion during grazing and rapid cohesive aggregation when evading threats. When undisturbed, individuals disperse into loose subgroups to maximize grazing area; however, when a threat—such as a herding dog—approaches, startle responses trigger a rapid "fast-packing" transition ([Ginelli et al., 2015](https://doi.org/10.1073/pnas.1503749112)) driven by selfish-herd shielding ([Hamilton, 1971](https://doi.org/10.1016/0022-5193(71)90189-5); [King et al., 2012](https://doi.org/10.1016/j.cub.2012.05.008)). During active herding, the flock and the dog exhibit coupled, oscillatory zig-zag trajectories as the dog alternates between driving the flock centroid and collecting separated outliers ([Strömbom et al., 2014](https://doi.org/10.1098/rsif.2014.0719); [Jadhav et al., 2024](https://doi.org/10.1038/s42003-024-07245-8)).
+
+Grounded in these empirical and theoretical studies, our agent-based simulation is implemented in **Java**. Rather than proposing an arbitrary model from scratch, we follow an incremental, hypothesis-driven comparative methodology:
+1. **Reproduce the Jadhav et al. (2024) baseline** (coupled sheep–dog escaping and zig-zag herding dynamics) and validate it quantitatively using flock polarization ($P$), cohesion ($C$), elongation ($E$), and dog relative positioning.
+2. **Integrate intermittent behavioral phases**—specifically **Grazing** ($q=0$) and **Foraging** ($q=1$) transitions adapted from [Ginelli et al. (2015)](https://doi.org/10.1073/pnas.1503749112) and [Gómez-Nava et al. (2022)](https://doi.org/10.1038/s41567-022-01769-8)—and compare the combined model against the pure evasion baseline (`jadhav_only`).
+3. **Introduce individual heterogeneity** (such as age- and fear-modulated perception and locomotion thresholds, grounded in [Dwyer, 2004](https://doi.org/10.1017/S0962728600028384)) alongside physical collision mechanics and 2D agent shapes, evaluating each addition systematically—both individually and in combination—on the core collective metrics.
 
 * * *
 
-## Starting Papers
+## References
 
-The order reflects the importance of each paper to our project:
+1. **Ginelli, Francesco, Fernando Peruani, Marie-Hélène Pillot, Hugues Chaté, Guy Theraulaz, and Richard Bon.** "[Intermittent Collective Dynamics Emerge from Conflicting Imperatives in Sheep Herds](https://doi.org/10.1073/pnas.1503749112)." *Proceedings of the National Academy of Sciences of the United States of America*, vol. 112, no. 41, 2015, pp. 12729–12734.  
+   Quantifies how grazing Merino sheep alternate between slow spatial dispersion and sudden, avalanche-like regrouping events without external threats, balancing individual foraging space against cohesive anti-predator protection.
 
-1. **Jadhav, Vivek, et al.** "[Collective Responses of Flocking Sheep to a Herding Dog](https://doi.org/10.1038/s42003-024-07232-9)." *Communications Biology*, vol. 7, no. 1, 2024, p. 1543.\
-Uses Ultra-Wideband tracking to analyze how a flock of sheep coordinates its escape when driven by a herding dog. The study demonstrates that directional information propagates counter-intuitively from the front of the flock to the rear, with the dog continuously adapting its trajectory to the flock's movement. Finally, a discrete-time shepherding model confirms that simple local attraction, alignment, and repulsion rules replicate these hierarchical escape dynamics.
+2. **Jadhav, Vivek, Roberto Pasqua, Christophe Zanon, Matthieu Roy, Gilles Tredan, Richard Bon, Vishwesha Guttal, and Guy Theraulaz.** "[Collective Responses of Flocking Sheep (*Ovis aries*) to a Herding Dog (Border Collie)](https://doi.org/10.1038/s42003-024-07245-8)." *Communications Biology*, vol. 7, no. 1, 2024, p. 1543.  
+   Uses Ultra-Wideband tracking to analyze how a sheep flock coordinates its escape under active herding, demonstrating front-to-back directional information transfer and coupled zig-zag trajectories replicated by a discrete-time attraction–alignment–repulsion model.
 
-2. **Gómez-Nava, Luis, Richard Bon, and Fernando Peruani.** "[Intermittent Collective Motion in Sheep Results from Alternating the Role of Leader and Follower](https://doi.org/10.1038/s41567-022-01769-8)." *Nature Physics*, vol. 18, no. 12, 2022, pp. 1494–1501.\
-Investigates spontaneous movement in small sheep flocks, revealing an alternation between stationary grazing phases and cohesive, single-file collective motion episodes. During each motion phase, information flows strictly from a temporary leader at the front down a directed, hierarchical network. Because individuals randomly rotate leadership roles across episodes, the flock achieves democratic information pooling while retaining hierarchical control.
+3. **Gómez-Nava, Luis, Richard Bon, and Fernando Peruani.** "[Intermittent Collective Motion in Sheep Results from Alternating the Role of Leader and Follower](https://doi.org/10.1038/s41567-022-01769-8)." *Nature Physics*, vol. 18, no. 12, 2022, pp. 1494–1501.  
+   Investigates spontaneous intermittent movement in small sheep flocks, showing how alternation between stationary grazing phases and cohesive collective motion episodes with rotating temporary leaders enables democratic information pooling.
 
-3. **Ginelli, Francesco, et al.** "[Intermittent Collective Dynamics Emerge from Conflicting Imperatives in Sheep Herds](https://doi.org/10.1073/pnas.1503749112)." *Proceedings of the National Academy of Sciences*, vol. 112, no. 41, 2015, pp. 12729–12734.\
-Quantifies how large herds of grazing Merino sheep alternate between slow spatial dispersion and sudden, avalanche-like regrouping events. Using an agent-based model with strong allelomimetic (imitative) behavior, the authors show that these intermittent density oscillations emerge without external threats. This self-organized dynamic balances two competing biological needs: maximizing individual grazing space while maintaining rapid, cohesive protection against predators.
+4. **King, Andrew J., Alan M. Wilson, Simon D. Wilshin, John Lowe, Hamed Haddadi, Stephen Hailes, and A. Jennifer Morton.** "[Selfish-Herd Behaviour of Sheep under Threat](https://doi.org/10.1016/j.cub.2012.05.008)." *Current Biology*, vol. 22, no. 14, 2012, pp. R561–R562.  
+   Provides empirical GPS tracking evidence supporting Hamilton's selfish-herd theory, showing that sheep approached by a herding dog move strongly toward the geometric centroid of the flock to form a tight protective cluster.
 
-4. **King, Andrew J., et al.** "[Selfish-Herd Behaviour of Sheep under Threat](https://doi.org/10.1016/j.cub.2012.05.008)." *Current Biology*, vol. 22, no. 14, 2012, pp. R561–R562.\
-Provides empirical GPS tracking evidence supporting Hamilton's selfish-herd theory by analyzing a flock of 46 sheep approached by a herding dog. When the dog comes within roughly 70 meters, individual sheep move rapidly toward the geometric center (centroid) of the flock to reduce their personal predation risk. A simple differential equation model confirms that sheep approximate the position of multiple neighbors to coalesce into a tight, protective cluster.
+5. **Hamilton, William D.** "[Geometry for the Selfish Herd](https://doi.org/10.1016/0022-5193(71)90189-5)." *Journal of Theoretical Biology*, vol. 31, no. 2, 1971, pp. 295–311.  
+   Establishes the theoretical foundation of centripetal aggregation under predation risk, demonstrating how individuals reduce their personal domain of danger by positioning neighbors between themselves and threats.
 
-5. **Ortiz-Plata, Carmen, José De Lucas-Tron, and Genaro C. Miranda-de la Lama.** "[Breed Identity and Leadership in a Mixed Flock of Sheep](https://doi.org/10.1016/j.jveb.2011.07.002)." *Journal of Veterinary Behavior*, vol. 7, no. 2, 2012, pp. 94–98.\
-Examines social segregation and movement leadership over 120 days in a mixed-breed flock of Suffolk and Columbia sheep. The observations reveal strong breed identity, with both breeds remaining spatially separated during daily grazing and resting routines. Furthermore, the less gregarious Suffolk sheep consistently acted as flock leaders when exiting pens and moving to pastures.
+6. **Dwyer, Cathy M.** "[How Has the Risk of Predation Shaped the Behavioural Responses of Sheep to Fear and Distress?](https://doi.org/10.1017/S0962728600028384)" *Animal Welfare*, vol. 13, no. 3, 2004, pp. 269–281.  
+   Reviews how anti-predator responses—such as vigilance, flight initiation distance, and tight flocking—vary across individuals according to age, sex, and prior experience, grounding individual parameter heterogeneity in our model.
 
-6. **Dwyer, Cathy M.** "[How Has the Risk of Predation Shaped the Behavioural Responses of Sheep to Fear and Distress?](https://doi.org/10.1017/S0962728600028384)" *Animal Welfare*, vol. 13, no. 3, 2004, pp. 269–281.\
-Reviews how evolved anti-predator strategies—such as vigilance, tight flocking, flight to cover, and inhibited vocalization—govern the stress responses of domestic sheep. While domestication has raised the response threshold for these behaviors, they persist along a continuum influenced by breed, age, sex, and prior experience. Consequently, measuring flight distances and vigilance offers a reliable framework for assessing sheep fear and welfare.
+7. **Strömbom, Daniel, Richard P. Mann, Alan M. Wilson, Stephen Hailes, A. Jennifer Morton, David J. T. Sumpter, and Andrew J. King.** "[Solving the Shepherding Problem: Heuristics for Herding Autonomous, Interacting Agents](https://doi.org/10.1098/rsif.2014.0719)." *Journal of the Royal Society Interface*, vol. 11, no. 100, 2014, p. 20140719.  
+   Formulates the two-state shepherding heuristic (driving the flock's center of mass toward a target vs. collecting separated outliers) that underpins autonomous herding-dog navigation models.
 
-7. **Sendra, Sandra, et al.** "[Smart Wireless Sensor Network to Detect and Protect Sheep and Goats to Wolf Attacks](https://doi.org/10.2174/22117407112016660012)." *Recent Advances in Communications and Networking Technology*, vol. 3, no. 1, 2014, pp. 18–28.\
-   Proposes an IEEE 802.15.4/ZigBee wireless sensor network mounted on livestock collars to monitor sheep and goat heart rates and body temperatures overnight. When five or more animals exhibit simultaneous spikes in vital signs within five minutes, an intelligent tagging algorithm classifies the event as a collective stress episode. Upon detecting a likely wolf attack or theft, the system triggers audible and visual deterrents while alerting the farmer via SMS and phone call.
+8. **Ortiz-Plata, Carmen, José De Lucas-Tron, and Genaro C. Miranda-de la Lama.** "[Breed Identity and Leadership in a Mixed Flock of Sheep](https://doi.org/10.1016/j.jveb.2011.07.002)." *Journal of Veterinary Behavior*, vol. 7, no. 2, 2012, pp. 94–98.  
+   Examines social segregation and movement leadership in mixed-breed flocks, providing context for future extensions on heterogeneous group composition.
+
 * * *
 
-## Goals
+## Goals & Roadmap
 
-1. Implementation of the Java structure. - *Done*
-2. Implementation of a “dummy sheep” with simple instincts, tested by
-visual display. - *Done*
-3. Implementation of escaping and grazing states, tested by click: the mouse
-click acts as a threat to test the sheep’s reaction. - *WIP*
-4. Implementation of the herding dog, tested by tracing the trajectories of
-the dog and the herd to reproduce the zig-zag observations of Jadhav et
-al. - *TODO*
-5. Further steps could include potential add-ins, like predators, obstacles,
-visual effects, ...
+1. **Core Java Simulation & Replay Architecture** — *Done*  
+   Decoupled physics engine (`Simulation`), JSON parameter management (`Parameters`), batch CSV logging (`metrics` & `trajectories`), and interactive JavaFX trajectory replay (`Graphics` with timeline scrubbing and trail rendering).
+2. **Baseline Reproduction (Jadhav et al., 2024)** — *Done*  
+   Implementation of the discrete-time vector summation model (`jadhav_only = true`) and the two-state herding dog controller (`Driving` vs. `Collecting`), validated via polarization, cohesion, elongation, and zig-zag trajectory plots.
+3. **Combined Behavioral Model (Grazing / Foraging / Escaping)** — *WIP*  
+   Integration of **Grazing** ($q=0$) and **Foraging** ($q=1$) state transitions and area-maximization rules alongside **Escaping** ($q=2$), enabling quantitative comparison against the pure Jadhav baseline.
+4. **Individual Heterogeneity (Age, Fear & Thresholds)** — *TODO*  
+   Introduction of individual biological traits modulating perception radii, sprint speeds, and startle thresholds, evaluated across multi-seed batch runs.
+5. **Physical Collision System & 2D Entity Shapes** — *TODO*  
+   Addition of rigid-body / steric collision resolution and 2D geometric entity footprints, testing isolated and combined configurations against baseline collective metrics.
 
 * * *
 
 ## Milestones
 
-1. **First report - 13/11/26**
-_Goal:_ Provide an overview of existing literature regarding the collective behaviors in sheep flocks, explanation of our approach to model it
-_Links:_ You can check our report in [pdf](<./Collective_behaviour_Seminar_Paper_1.pdf>) or
-[overleaf](https://www.overleaf.com/project/6ae9ad2bda054dfc3f24fa3d/share#f4f74537224b2ce89bc3a88d6da158175baf27b9137c41c3)
+1. **First Report — 13/11/26**  
+   *Goal:* Provide an overview of existing literature regarding collective behaviors in sheep flocks and explain our modeling approach.  
+   *Links:* [PDF](./Collective_behaviour_Seminar_Paper_1.pdf) | [Overleaf](https://www.overleaf.com/project/6ae9ad2bda054dfc3f24fa3d/share#f4f74537224b2ce89bc3a88d6da158175baf27b9137c41c3)
 
-2. **Second report - 11/12/26**
-_Goal:_ Polish the previous paper based on feedbacks, detail verification methods, following the IMRAD (Introduction, Methods, Results and Discussion) architecture for scientific writing. At this point, our model should handle sheeps Foraging and Escaping behaviour, and enable to simulate threats using mouse position on the screen.
+2. **Second Report — 11/12/26**  
+   *Goal:* Revise the manuscript following peer feedback using the IMRAD structure. Define clear research questions, mathematical formulations, parameter tables, baseline reproduction of Jadhav et al. (2024), and quantitative validation metrics.
 
-3. **Final report - 08/01/26**
-_Goal:_ The final 6 pages project report. The introduction must be concise, mention relevant existing research and use supporting research to present the problem, as well as reasons why you deem your solution to be of impact. It should be written in a narrative form, leading towards you thesis. The methods section must present details about your approach as well as the methodology employed for evaluation. Again it should be concise and provide enough details that one could reimplement your solution. The results section should include some form of a comparison with previous research. In the discussion section discuss your results in view of previous research and provide some ideas for future work. Model the more complex fleeing behaviors and the movement of the herding dog
+3. **Final Report — 08/01/27**  
+   *Goal:* Complete the 6-page PNAS-formatted scientific report comparing the Jadhav baseline, the combined Grazing/Foraging/Escaping model, individual heterogeneity, and collision/2D-shape extensions across multi-seed experiments.
 
-5. **Final presentation - 08/01/26**
-_Goal:_ A 5 minutes persentation, on the following four concepts:
-- a) provide a general overview of the problem and why it should interest anyone
-- b) what was your starting goal and what were you able to achieve
-- c) what were the biggest challenges and how you solved them
-- d) what would you do differently, should you start all over again
+4. **Final Presentation — 08/01/27**  
+   *Goal:* Deliver a 5-minute presentation covering: (a) problem overview and relevance, (b) starting goals and achieved results, (c) main challenges and solutions, and (d) lessons learned.
 
-7. **Presentation video - 08/01/26**
-8. _Goal:_ A 3 minutes narrated video in mp4 format rendered at 1280x720@30fps. Display a running simulation and focus on base paper, motivation, reproduction, modifications, challenges and potential future work; expose at max 3 principal conclusions that you can derive based on your results.
-* * *
-
-
-
-
-
-
-
+5. **Presentation Video — 08/01/27**  
+   *Goal:* Produce a 3-minute narrated video (MP4, 1280×720 @ 30fps) showcasing simulation runs, baseline reproduction, model extensions, and up to three primary conclusions.

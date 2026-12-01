@@ -29,6 +29,13 @@
             <artifactId>javafx-fxml</artifactId>
             <version>${javafx.version}</version>
         </dependency>
+
+        <!-- JSON parser (Gson) -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.11.0</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -39,8 +46,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <!-- Remplacez par le chemin complet de votre classe principale -->
-                    <mainClass>com.sheep_flock.Main</mainClass>
+                    <mainClass>com.sheep_herding.Main</mainClass>
                 </configuration>
             </plugin>
         </plugins>

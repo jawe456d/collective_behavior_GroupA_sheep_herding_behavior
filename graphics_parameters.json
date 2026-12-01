@@ -1,0 +1,45 @@
+{
+  "window": {
+    "width": 1200,
+    "height": 800,
+    "title": "Sheep Herding Simulation Replay",
+    "background_color": "#F4F7F2",
+    "target_color": "#2E7D32",
+    "target_radius_m": 3.0,
+    "visual_scale_multiplier": 2.5
+  },
+  "sheep": {
+    "length_m": 1.1,
+    "width_m": 0.55,
+    "body_color": "#FFFFFF",
+    "head_color": "#2B2B2B",
+    "outline_color": "#1A1A1A",
+    "outline_thickness_px": 1.2
+  },
+  "dog": {
+    "length_m": 0.95,
+    "width_m": 0.45,
+    "tail_length_m": 0.35,
+    "color": "#000000"
+  },
+  "pencil": {
+    "enabled": true,
+    "multicolor": false,
+    "color_sheep": "#1E88E5",
+    "color_dog": "#E53935",
+    "line_width_px": 1.5,
+    "opacity": 0.75
+  },
+  "status": {
+    "visible": true,
+    "font_size_px": 13,
+    "text_color": "#111111",
+    "panel_bg_color": "rgba(255, 255, 255, 0.82)",
+    "show_time": true,
+    "show_polarization": true,
+    "show_cohesion": true,
+    "show_elongation": true,
+    "show_dog_metrics": true,
+    "show_states": true
+  }
+}

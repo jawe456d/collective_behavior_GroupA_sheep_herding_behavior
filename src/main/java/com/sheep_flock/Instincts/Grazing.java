@@ -36,7 +36,7 @@ public class Grazing extends Instinct {
         float newSpeed = 0;
         int i = 0;
         for (Entity sheep : all_sheep) {
-            if ((Math.abs(sheep.getAbsoluteX() - dollyPosX) < 75) && (Math.abs(sheep.getAbsoluteY() - dollyPosY) < 75)){
+            if (sheep != entity && (Math.abs(sheep.getAbsoluteX() - dollyPosX) < 75) && (Math.abs(sheep.getAbsoluteY() - dollyPosY) < 75)) {
                 all_speeds[i] = sheep.getCurrentSpeed();
                 speed_sum += sheep.getCurrentSpeed();
                 all_directions[i] = sheep.getCurrentAngle();

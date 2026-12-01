@@ -8,8 +8,15 @@ import com.sheep_flock.MathUtils;
 // collision avoidance based on Jadhav et al.'s 2023 findings
 public class CollisionAvoidance extends Instinct{
 
-    //repulsion radius, 2m in the paper
-    public static final float dRep = 40f;
+    //repulsion radius, 2m in the paper, adapted to 0.5m here
+    public static final float dRep = 10f;
+    public static final float nominalSpeed = 25f;
+
+    @Override
+    public int priority() {
+        return 1;
+    }
+
     @Override
     public Action compute(Entity entity){
         Entity[] flock = Main.getAllEntities();
@@ -45,15 +52,20 @@ public class CollisionAvoidance extends Instinct{
             return new Action(0f, 0f, 0f);
         }
 
-        float norm = (float) Math.sqrt(pushX * pushX + pushY * pushY);
-        float away = norm < 1e-4f
-                ? entity.getCurrentAngle() + (float) Math.PI
-                : (float)MathUtils.angleOf(-pushX / norm, -pushY / norm);
+        // movement vector that points away from the mean neighbour direction
+        float awayX = -pushX;
+        float awayY = -pushY;
+        float norm = (float) Math.sqrt(awayX * awayX + awayY * awayY);
 
-        // rho_a = 2 saturating: one neighbour -> 0.66, three or more -> 1.0
-        float intensity = Math.min(1f, inside * (2f / 3f));
-        float speed = Math.max(entity.getCurrentSpeed(), 25f);
-        return new Action(MathUtils.normalizeAngle(away), speed, intensity);
+        float heading;
+        if (norm < 1e-4f) {           // neighbours cancel out: keep turning on the spot
+            heading = entity.getCurrentAngle() + (float) Math.PI;
+        } else {
+            heading = MathUtils.headingOf(awayX / norm, awayY / norm);
+        }
+
+        float speed = Math.max(entity.getCurrentSpeed(), nominalSpeed);
+        return new Action(MathUtils.normalizeAngle(heading), speed, 1f);
 
         //return new Action(0, 100, 1);
     }

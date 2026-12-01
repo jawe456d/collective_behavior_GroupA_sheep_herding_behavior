@@ -58,13 +58,14 @@ public class Main extends Application {
         for (int i = 0; i < sheepNumber; i++) {             // from 0, not 1
             float x = 50f + (float) (Math.random() * (canvasWidth  - 100));
             float y = 50f + (float) (Math.random() * (canvasHeight - 100));
-            int angle = 3 + (int) (Math.random() * 45);
+            int angle = 3 + (int) (Math.random() * 180);
+            int speed = 3 + (int) (Math.random() * 30);
             Sheep dolly = new Sheep(x, y);
             simulation.addEntity(dolly);
             simulation.setDolly(dolly);
-            dolly.setSpeed(15);
+            dolly.setSpeed(speed);
             //float desiredAngle = MathUtils.normalizeAngle(random);
-            dolly.setAngle(25 + angle);
+            dolly.setAngle((float) Math.toRadians(angle));
             flock[i] = dolly;
         }
         Main.allEntities = flock;

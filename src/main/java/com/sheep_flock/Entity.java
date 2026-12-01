@@ -138,7 +138,9 @@ public abstract class Entity {
                 : maxAngularSpeed * deltaT;
         float angleDiff = MathUtils.getShortestAngleDiff(this.currentAngle, desiredAngle);
 
-        float actualTurn = MathUtils.clamp(angleDiff, -maxTurnThisFrame, maxTurnThisFrame);
+        float maxTurnThisFrame_new = maxAngularSpeed * deltaT;
+
+        float actualTurn = MathUtils.clamp(angleDiff, -maxTurnThisFrame_new, maxTurnThisFrame_new);
         this.currentAngle = MathUtils.normalizeAngle(this.currentAngle + actualTurn);
 
         // 4. Adaptating the desired speed to respect the lax speed and acceleration

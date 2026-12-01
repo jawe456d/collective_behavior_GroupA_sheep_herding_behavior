@@ -21,27 +21,28 @@ public class MathUtils {
         return Math.max(min, Math.min(max, value));
     }
 
-    /** x-component of the unit vector at angle {@code degrees}. */
-    public static double directionX(double degrees) {
-        return Math.cos(Math.toRadians(degrees));
+
+    /** x of the unit vector for a heading (radians, 0 = north, clockwise). */
+    public static float headingX(float heading) {
+        return (float) Math.sin(heading);
     }
 
-    /** y-component of the unit vector at angle {@code degrees}. */
-    public static double directionY(double degrees) {
-        return Math.sin(Math.toRadians(degrees));
+    /** y of the unit vector for a heading (radians, 0 = north, clockwise). */
+    public static float headingY(float heading) {
+        return (float) -Math.cos(heading);
     }
 
-    /** Angle (degrees, in (-180, 180]) of the vector (dx, dy). Zero vector -> 0. */
-    public static double angleOf(double dx, double dy) {
-        if (dx == 0.0 && dy == 0.0) {
-            return 0.0;
+    /** Heading (radians, 0 = north, clockwise) of the movement vector (dx, dy). */
+    public static float headingOf(float dx, float dy) {
+        if (dx == 0f && dy == 0f) {
+            return 0f;
         }
-        return Math.toDegrees(Math.atan2(dy, dx));
+        return (float) Math.atan2(dx, -dy);
     }
 
     // ---- optional but handy, you almost certainly need these too ----
 
-    /** Same as {@link #angleOf} but in radians, for physics-style maths. */
+    /** Same as  but in radians, for physics-style maths. */
     public static double angleOfRadians(double dx, double dy) {
         return Math.atan2(dy, dx);
     }

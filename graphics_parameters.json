@@ -6,7 +6,8 @@
     "background_color": "#F4F7F2",
     "target_color": "#2E7D32",
     "target_radius_m": 3.0,
-    "visual_scale_multiplier": 2.5
+    "visual_scale_multiplier": 2.5,
+    "zoom_factor": 1.1
   },
   "sheep": {
     "length_m": 1.1,

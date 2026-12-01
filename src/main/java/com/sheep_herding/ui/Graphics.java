@@ -3,12 +3,15 @@ package com.sheep_herding.ui;
 import com.sheep_herding.Params;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.scene.Cursor;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.Slider;
 import javafx.scene.image.Image;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -60,6 +63,9 @@ public class Graphics extends Application {
     private int currentFrame = 0;
     private boolean isPlaying = false;
     private boolean userDraggingSlider = false;
+    private boolean panningCanvas = false;
+    private double lastPanX;
+    private double lastPanY;
     private double accumulatedSec = 0.0;
     private long lastNanoTime = 0L;
 
@@ -98,17 +104,60 @@ public class Graphics extends Application {
         this.dogShape = new Graphics_Herding_Dog(gfxParams);
         this.statusOverlay = new Status(gfxParams);
 
-        this.myCanvas = new MyCanvas(winW, winH - 50, fieldX, fieldY);
+        double zoomFactor = gfxParams.getDouble("window.zoom_factor", 1.1);
+        this.myCanvas = new MyCanvas(winW, winH - 50, fieldX, fieldY, zoomFactor);
+        Canvas canvas = myCanvas.getCanvas();
+        canvas.setOnScroll(event -> {
+            if (myCanvas.zoom(event.getDeltaY(), event.getX(), event.getY())) {
+                renderFrame(currentFrame);
+            }
+            updateCanvasCursor(canvas);
+            event.consume();
+        });
+        canvas.setOnMousePressed(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && myCanvas.isFieldClipped()) {
+                panningCanvas = true;
+                lastPanX = event.getX();
+                lastPanY = event.getY();
+                updateCanvasCursor(canvas);
+                event.consume();
+            }
+        });
+        canvas.setOnMouseDragged(event -> {
+            if (panningCanvas && event.isPrimaryButtonDown()) {
+                double deltaX = event.getX() - lastPanX;
+                double deltaY = event.getY() - lastPanY;
+                myCanvas.panBy(deltaX, deltaY);
+                lastPanX = event.getX();
+                lastPanY = event.getY();
+                renderFrame(currentFrame);
+            }
+        });
+        canvas.setOnMouseReleased(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && panningCanvas) {
+                panningCanvas = false;
+                updateCanvasCursor(canvas);
+                event.consume();
+            }
+        });
+        canvas.setOnMouseEntered(event -> updateCanvasCursor(canvas));
+        canvas.setOnMouseExited(event -> {
+            if (!panningCanvas) {
+                canvas.setCursor(Cursor.DEFAULT);
+            }
+        });
 
         // Canvas container that automatically resizes the canvas on window resize
         Pane canvasPane = new Pane(myCanvas.getCanvas());
         canvasPane.widthProperty().addListener((obs, oldV, newV) -> {
             myCanvas.resize(newV.doubleValue(), canvasPane.getHeight());
             renderFrame(currentFrame);
+            updateCanvasCursor(canvas);
         });
         canvasPane.heightProperty().addListener((obs, oldV, newV) -> {
             myCanvas.resize(canvasPane.getWidth(), newV.doubleValue());
             renderFrame(currentFrame);
+            updateCanvasCursor(canvas);
         });
 
         // Bottom control bar: [Start] [Stop] [Previous] [Next] [---- Slider ----]
@@ -242,6 +291,16 @@ public class Graphics extends Application {
         stopButton.setDisable(!isPlaying);
         previousButton.setDisable(frameCount == 0 || currentFrame == 0);
         nextButton.setDisable(frameCount == 0 || currentFrame >= frameCount - 1);
+    }
+
+    private void updateCanvasCursor(Canvas canvas) {
+        if (panningCanvas) {
+            canvas.setCursor(Cursor.CLOSED_HAND);
+        } else if (myCanvas.isFieldClipped()) {
+            canvas.setCursor(Cursor.OPEN_HAND);
+        } else {
+            canvas.setCursor(Cursor.DEFAULT);
+        }
     }
 
     private double getFrameDurationSeconds(int frameIdx) {

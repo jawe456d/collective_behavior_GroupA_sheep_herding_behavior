@@ -11,6 +11,10 @@ public class MyCanvas {
     private final GraphicsContext gc;
     private final double worldWidth;
     private final double worldHeight;
+    private final double zoomFactor;
+
+    private static final double MARGIN = 24.0;
+    private static final double MAX_ZOOM = 64.0;
 
     private Color fillColor = Color.BLACK;
     private Color strokeColor = Color.BLACK;
@@ -20,12 +24,24 @@ public class MyCanvas {
     private double scale = 1.0;
     private double offsetX = 0.0;
     private double offsetY = 0.0;
+    private double zoom = 1.0;
+    private double panX = 0.0;
+    private double panY = 0.0;
 
     public MyCanvas(double initialWidth, double initialHeight, double worldWidth, double worldHeight) {
+        this(initialWidth, initialHeight, worldWidth, worldHeight, 1.1);
+    }
+
+    public MyCanvas(double initialWidth, double initialHeight, double worldWidth, double worldHeight,
+                    double zoomFactor) {
+        if (!Double.isFinite(zoomFactor) || zoomFactor <= 1.0) {
+            throw new IllegalArgumentException("Zoom factor must be a finite number greater than 1");
+        }
         this.canvas = new Canvas(initialWidth, initialHeight);
         this.gc = canvas.getGraphicsContext2D();
         this.worldWidth = worldWidth;
         this.worldHeight = worldHeight;
+        this.zoomFactor = zoomFactor;
         updateViewport();
     }
 
@@ -41,21 +57,22 @@ public class MyCanvas {
     private void updateViewport() {
         double w = canvas.getWidth();
         double h = canvas.getHeight();
-        double margin = 24.0;
-        double usableW = Math.max(1.0, w - 2 * margin);
-        double usableH = Math.max(1.0, h - 2 * margin);
-        this.scale = Math.min(usableW / worldWidth, usableH / worldHeight);
+        double usableW = Math.max(1.0, w - 2 * MARGIN);
+        double usableH = Math.max(1.0, h - 2 * MARGIN);
+        double fitScale = Math.min(usableW / worldWidth, usableH / worldHeight);
+        this.scale = fitScale * zoom;
         this.offsetX = (w - worldWidth * scale) / 2.0;
         this.offsetY = (h - worldHeight * scale) / 2.0;
+        constrainPan();
     }
 
     public double toScreenX(double worldX) {
-        return offsetX + worldX * scale;
+        return offsetX + panX + worldX * scale;
     }
 
     public double toScreenY(double worldY) {
         // Flip Y so (0,0) is bottom-left as in standard Cartesian simulation coordinates
-        return canvas.getHeight() - (offsetY + worldY * scale);
+        return canvas.getHeight() - (offsetY + worldY * scale) + panY;
     }
 
     public double toScreenLength(double worldMeters) {
@@ -69,7 +86,67 @@ public class MyCanvas {
         // Draw pasture boundary frame
         gc.setStroke(Color.gray(0.65));
         gc.setLineWidth(1.2);
-        gc.strokeRect(offsetX, offsetY, worldWidth * scale, worldHeight * scale);
+        gc.strokeRect(offsetX + panX, offsetY + panY, worldWidth * scale, worldHeight * scale);
+    }
+
+    public boolean zoom(double scrollDeltaY, double anchorX, double anchorY) {
+        if (scrollDeltaY == 0.0) {
+            return false;
+        }
+
+        double anchorWorldX = (anchorX - offsetX - panX) / scale;
+        double anchorWorldY = (canvas.getHeight() + panY - offsetY - anchorY) / scale;
+        double previousZoom = zoom;
+        zoom = (scrollDeltaY > 0.0)
+                ? Math.min(MAX_ZOOM, zoom * zoomFactor)
+                : Math.max(1.0, zoom / zoomFactor);
+        if (zoom == previousZoom) {
+            return false;
+        }
+
+        updateViewport();
+        panX = anchorX - offsetX - anchorWorldX * scale;
+        panY = anchorY - canvas.getHeight() + offsetY + anchorWorldY * scale;
+        constrainPan();
+        return true;
+    }
+
+    public void panBy(double deltaX, double deltaY) {
+        panX += deltaX;
+        panY += deltaY;
+        constrainPan();
+    }
+
+    private void constrainPan() {
+        double width = canvas.getWidth();
+        double height = canvas.getHeight();
+        double fieldWidth = worldWidth * scale;
+        double fieldHeight = worldHeight * scale;
+
+        if (fieldWidth <= width - 2 * MARGIN) {
+            panX = 0.0;
+        } else {
+            double minPanX = width - MARGIN - offsetX - fieldWidth;
+            double maxPanX = MARGIN - offsetX;
+            panX = Math.max(minPanX, Math.min(maxPanX, panX));
+        }
+
+        if (fieldHeight <= height - 2 * MARGIN) {
+            panY = 0.0;
+        } else {
+            double minPanY = height - MARGIN - offsetY - fieldHeight;
+            double maxPanY = MARGIN - offsetY;
+            panY = Math.max(minPanY, Math.min(maxPanY, panY));
+        }
+    }
+
+    public boolean isFieldClipped() {
+        double left = toScreenX(0.0);
+        double right = toScreenX(worldWidth);
+        double top = toScreenY(worldHeight);
+        double bottom = toScreenY(0.0);
+        return left < 0.0 || right > canvas.getWidth()
+                || top < 0.0 || bottom > canvas.getHeight();
     }
 
     public void save() { gc.save(); }

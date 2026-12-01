@@ -26,7 +26,12 @@ finishes. Keep the working directory at the project root so both JSON
 configuration files and the generated log paths resolve correctly.
 
 In the replay window, use **Start/Stop** for playback, **Previous/Next** to
-step one frame at a time, or drag the timeline slider to seek.
+step one frame at a time, or drag the timeline slider to seek. Scroll over the
+field to zoom around the pointer; panning and pointer-anchored zoom are clamped
+to the field's 24-pixel viewport margin. As you zoom out, the view recenters
+when the full field fits. While the field is clipped, left-drag to pan. The zoom
+increment per wheel event is configured by `window.zoom_factor` (a value
+greater than 1) in `graphics_parameters.json`.
 
 * **Configuration:** Simulation parameters (arena geometry, agent counts, behavioral weights, random seeds, and batch logging options) are configured in `parameters.json`. Visualization styles, entity dimensions, trajectory trails (`pencil`), and HUD overlays (`status`) are configured in `graphics_parameters.json`.
 * **Outputs:** Time-series metrics (`metrics_<condition>_seed<seed>.csv`) and individual agent trajectories (`trajectories_<condition>_seed<seed>.csv`) are exported to the `log/` directory for quantitative evaluation.

@@ -167,6 +167,7 @@ public class Simulation {
         // Check stopping criteria: max duration or flock centroid reached target
         Vector barycenter = computeFlockBarycenter();
         double lDrive = parameters.getDouble("dog.l_drive", 7.48);
+        // We end if we reached the target of the end of available time
         if (elapsedTime >= maxTimeSec || (enableDog && barycenter.distanceTo(targetPosition) <= lDrive)) {
             finished = true;
             closeLoggers();

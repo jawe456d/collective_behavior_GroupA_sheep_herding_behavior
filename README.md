@@ -110,3 +110,67 @@ Grounded in these empirical and theoretical studies, our agent-based simulation 
 
 5. **Presentation Video — 08/01/27**  
    *Goal:* Produce a 3-minute narrated video (MP4, 1280×720 @ 30fps) showcasing simulation runs, baseline reproduction, model extensions, and up to three primary conclusions.
+
+   ## Parameters Reference
+
+All simulation and rendering settings are externalized in two JSON files at the project root so experiments can be reproduced without recompiling.
+
+### 1. Simulation Parameters (`parameters.json`)
+
+#### `simulation`
+* `min_seed`: Starting PRNG seed (`43`) for reproducible stochastic runs.
+* `dt`: Discrete simulation time step in seconds (`1.0` s, matching Jadhav et al., 2024).
+* `max_time_sec`: Maximum simulation duration (`1000` s).
+* `field_x`, `field_y`: Arena dimensions in meters (`250.0` × `250.0` m, matching Jadhav et al.'s computational box length $L = 250$ m).
+* `n_sheep`: Number of sheep in the flock ($N = 14$).
+* `initial_flock_x`, `initial_flock_y`: Initial spawn coordinates of the flock barycenter.
+* `initial_flock_radius`: Initial spawn radius of the flock around its center.
+* `initial_dog_distance`: Initial distance of the herding dog behind the flock barycenter.
+* `target_x`, `target_y`: Destination coordinates $\vec{r}_T$ toward which the dog drives the flock.
+
+#### `logging` & `modes`
+* `n_repetitions`, `n_log_movement`: Number of batch seeds to execute and how many trajectories to log.
+* `log_metrics`, `log_interval_steps`, `log_folder`: Enables CSV logging (`metrics_*.csv` and `trajectories_*.csv`) every $k$ steps into `log/`.
+* `compute_video`: Launches the interactive JavaFX replay window after the simulation completes.
+* `jadhav_only`: When `true`, disables Grazing/Foraging transitions so all sheep remain in the continuous active herding model of Jadhav et al. (2024).
+* `enable_dog`: Enables or disables the herding dog (null model when `false`).
+* `enable_contagion`: Enables social alarm contagion when a perceived neighbor enters `Escaping` ($q = 2$).
+* `can_cross_boundaries`: Allows agents to cross arena borders (`true`) or reflects them at fences (`false`).
+
+#### `sheep`
+* `walk_speed` ($v_{\text{walk}}$), `run_speed` ($v_{\text{run}} = v_S$): Locomotion speeds in Foraging (`0.3` m/s) and Escaping (`1.0` m/s, Jadhav et al.).
+* `forage_radius`, `perception_radius`: Metric interaction radii for Foraging dispersion and general neighbor perception.
+* `repulsion_radius` ($d_{\text{Rep}} = R_a$): Short-range pairwise collision avoidance radius (`2.0` m).
+* `dog_detection_radius` ($R_D$): Distance within which a sheep detects and flees from the dog (`12.0` m).
+* `jadhav_k_nearest` ($K_{\text{atr}}$): Number of topologically nearest neighbors considered (`10`).
+* `jadhav_n_att` ($n_{\text{Att}}$): Number of neighbors randomly sampled from $K_{\text{atr}}$ for attraction (`4` in Jadhav et al.'s simulation code; `5` in paper text).
+* `jadhav_n_ali` ($n_{\text{Ali}}$): Number of neighbors randomly sampled from the chosen $n_{\text{Att}}$ set for alignment (`1`).
+* `w_inertia` ($\alpha$), `w_att` ($w_{\text{Att}}$), `w_ali` ($w_{\text{Ali}}$), `w_rep` ($w_{\text{Rep}}$), `w_dog` ($w_{\text{Dog}}$), `w_noise` ($\epsilon$): Relative weights of inertial persistence (`0.5`), attraction (`1.5`), alignment (`1.3`), sheep repulsion (`2.0`), dog repulsion (`1.0`), and isotropic angular noise (`0.3` in Jadhav et al.'s code / `0.5` in text).
+* `w_wall`: Boundary repulsion weight when `can_cross_boundaries` is `false`.
+* `p_grazing_to_foraging` ($p_{01}$), `p_foraging_to_grazing` ($p_{10}$): Spontaneous transition rates ($\text{s}^{-1}$) between Grazing ($q=0$) and Foraging ($q=1$) in the combined model.
+
+#### `dog`
+* `speed` ($v_D$), `slow_speed` ($v_{\text{slow}}$): Normal dog speed (`1.5` m/s) and reduced speed (`0.05` m/s) when within $l_a$ of any sheep.
+* `l_sep`: Dispersion threshold triggering `Collecting` ($q=1$) when $\max_i \|\vec{r}_i - \vec{r}_B\| > l_{\text{sep}}$ (Jadhav et al. default: $R_a N^{2/3} \approx 11.62$ m). Like the three next variables, definition may be omitted to use the original formula instead.
+* `l_drive`: Driving offset behind the flock barycenter along the target axis ($R_a \sqrt{N} \approx 7.48$ m).
+* `l_collect`: Collecting offset behind the farthest stray sheep $i^*$ ($R_a = 2.0$ m).
+* `l_a`: Slowdown distance threshold around any sheep ($R_a = 2.0$ m).
+* `lock_stray_target`, `release_threshold_ratio`: Optional extension toggle (default `false` for exact Jadhav behavior) that locks onto a stray sheep until its distance to $\vec{r}_B$ drops below `release_threshold_ratio * l_sep`.
+
+---
+
+### 2. Graphics & Replay Parameters (`graphics_parameters.json`)
+
+* `window`: Viewport dimensions, frame rate / playback speed, background color, and pointer-anchored zoom increment (`zoom_factor > 1`).
+* `field`: Arena border rendering, target marker display, and viewport margin (`24` px).
+* `sheep` & `dog`: Entity visual sizes, shapes, heading indicators, and state-based color palettes (`Grazing`, `Foraging`, `Escaping`, `Driving`, `Collecting`).
+* `pencil`: Trajectory trail rendering settings (trail length, stroke width, optional multicolor HSV palette per sheep, and black dog trail).
+* `status`: On-screen HUD overlay toggles displaying live step, time, state counts, and collective metrics ($C$, $P$, $E$).
+
+---
+
+## Baseline Calibration & Zig-Zag Emergence
+
+When running the exact default parameters from Jadhav et al. (2024)—specifically `w_noise = 0.3` (from their MATLAB script `simulation_hm.m`; `0.5` in the manuscript text) and `l_sep = 11.62` m ($R_a N^{2/3}$)—the simulated flock stays so tightly packed ($\max_i \|\vec{r}_i - \vec{r}_B\| < 11.62$ m) that the dog remains permanently in the `Driving` state ($q = 0$) and pushes the herd in a straight line toward the target without lateral zig-zagging.
+
+In Jadhav et al.'s computational model, zig-zag trajectories emerge only when angular perturbations push peripheral sheep beyond $l_{\text{sep}}$, forcing the dog to alternate between `Driving` ($q = 0$) behind the barycenter and `Collecting` ($q = 1$) on alternating flanks. Increasing the angular noise weight to `w_noise = 1.5` (vs. `0.3` / `0.5` in the original paper) and tightening the dispersion threshold to `l_sep = 5.0` m (vs. `11.62` m in the original paper) triggers regular `Driving` $\leftrightarrow$ `Collecting` transitions and reproduces the characteristic coupled zig-zag trajectories of the dog and flock.

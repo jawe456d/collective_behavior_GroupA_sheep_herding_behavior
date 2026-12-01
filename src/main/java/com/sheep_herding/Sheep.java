@@ -1,6 +1,7 @@
 package com.sheep_herding;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -27,10 +28,11 @@ public class Sheep extends Entity {
     // Perception & Jadhav neighborhood parameters
     private final double forageRadius;
     private final double perceptionRadius;
-    private final double repulsionRadius;    // d_Rep
+    private final double repulsionRadius;    // d_Rep (R_a)
     private final double dogDetectionRadius; // R_D
-    private final int nAtt;                  // n_Att: topological neighbors for attraction
-    private final int nAli;                  // n_Ali: topological neighbors for alignment
+    private final int kNearest;              // K_atr: number of nearest neighbors perceived
+    private final int nAtt;                  // n_Att: random subset of K_atr used for attraction
+    private final int nAli;                  // n_Ali: random subset of n_Att used for alignment
 
     // Jadhav et al. behavioral weights
     private final double w_inertia; // alpha
@@ -49,7 +51,7 @@ public class Sheep extends Entity {
     private Angle nextPhi;
     private int nextState;
 
-    private Random random;
+    private final Random random;
 
     public Sheep(Params parameters, Vector initialPosition, Angle initialHeading, Random random) {
         this.q_names = new String[]{"Grazing", "Foraging", "Escaping"};
@@ -62,23 +64,24 @@ public class Sheep extends Entity {
 
         // Speeds
         this.v_walk = parameters.getDouble("sheep.walk_speed", 0.3);
-        this.v_run = parameters.getDouble("sheep.run_speed", 1.2);
+        this.v_run = parameters.getDouble("sheep.run_speed", 1.0);
 
         // Neighborhood & radii (Jadhav et al. defaults)
         this.forageRadius = parameters.getDouble("sheep.forage_radius", 5.0);
         this.perceptionRadius = parameters.getDouble("sheep.perception_radius", 25.0);
         this.repulsionRadius = parameters.getDouble("sheep.repulsion_radius", 2.0);
-        this.dogDetectionRadius = parameters.getDouble("sheep.dog_detection_radius", 15.0);
-        this.nAtt = parameters.getInt("sheep.jadhav_n_att", 7);
-        this.nAli = parameters.getInt("sheep.jadhav_n_ali", 7);
+        this.dogDetectionRadius = parameters.getDouble("sheep.dog_detection_radius", 12.0);
+        this.kNearest = parameters.getInt("sheep.jadhav_k_nearest", 10);
+        this.nAtt = parameters.getInt("sheep.jadhav_n_att", 4);
+        this.nAli = parameters.getInt("sheep.jadhav_n_ali", 1);
 
         // Weights
-        this.w_inertia = parameters.getDouble("sheep.w_inertia", 1.0);
-        this.w_att = parameters.getDouble("sheep.w_att", 1.0);
-        this.w_ali = parameters.getDouble("sheep.w_ali", 1.0);
-        this.w_rep = parameters.getDouble("sheep.w_rep", 1.5);
-        this.w_dog = parameters.getDouble("sheep.w_dog", 2.0);
-        this.w_noise = parameters.getDouble("sheep.w_noise", 0.2);
+        this.w_inertia = parameters.getDouble("sheep.w_inertia", 0.5);
+        this.w_att = parameters.getDouble("sheep.w_att", 1.5);
+        this.w_ali = parameters.getDouble("sheep.w_ali", 1.3);
+        this.w_rep = parameters.getDouble("sheep.w_rep", 2.0);
+        this.w_dog = parameters.getDouble("sheep.w_dog", 1.0);
+        this.w_noise = parameters.getDouble("sheep.w_noise", 0.3);
 
         // Spontaneous grazing/foraging transition rates (per second)
         this.p_01 = parameters.getDouble("sheep.p_grazing_to_foraging", 0.05);
@@ -100,7 +103,8 @@ public class Sheep extends Entity {
      * Computes next state and position at t + dt without mutating current state yet.
      */
     public void computeNextStep(List<Sheep> allSheep, Vector dogPosition, double dt) {
-        List<Sheep> perceivedNeighbors = getPerceivedNeighbors(allSheep);
+        List<Sheep> sortedOthers = getSortedOtherSheep(allSheep);
+        List<Sheep> perceivedNeighbors = getPerceivedNeighbors(sortedOthers);
 
         this.nextState = evaluateState(perceivedNeighbors, dogPosition, dt);
 
@@ -111,7 +115,7 @@ public class Sheep extends Entity {
             return;
         }
 
-        Vector desireVector = computeDesireVector(perceivedNeighbors, dogPosition, this.nextState);
+        Vector desireVector = computeDesireVector(sortedOthers, perceivedNeighbors, dogPosition, this.nextState);
         this.nextPhi = (desireVector.norm() > 1e-9) ? Angle.fromVector(desireVector) : this.phi;
         this.v = (this.nextState == STATE_ESCAPING) ? this.v_run : this.v_walk;
 
@@ -130,18 +134,35 @@ public class Sheep extends Entity {
         this.ve = this.e.mult(this.v);
     }
 
-    private List<Sheep> getPerceivedNeighbors(List<Sheep> allSheep) {
-        List<Sheep> neighbors = new ArrayList<>();
+    private List<Sheep> getSortedOtherSheep(List<Sheep> allSheep) {
+        List<Sheep> others = new ArrayList<>(allSheep.size());
         for (Sheep other : allSheep) {
-            if (other != this && this.r.distanceTo(other.r) <= this.perceptionRadius) {
-                neighbors.add(other);
+            if (other != this) {
+                others.add(other);
             }
         }
-        neighbors.sort(Comparator.comparingDouble(other -> this.r.distanceTo(other.r)));
+        others.sort(Comparator.comparingDouble(other -> this.r.distanceTo(other.r)));
+        return others;
+    }
+
+    private List<Sheep> getPerceivedNeighbors(List<Sheep> sortedOthers) {
+        List<Sheep> neighbors = new ArrayList<>();
+        for (Sheep other : sortedOthers) {
+            if (this.r.distanceTo(other.r) <= this.perceptionRadius) {
+                neighbors.add(other);
+            } else {
+                break; // sorted by distance
+            }
+        }
         return neighbors;
     }
 
     private int evaluateState(List<Sheep> perceivedNeighbors, Vector dogPosition, double dt) {
+        // Pure Jadhav mode: all sheep are continuously in the Escaping/active herding state
+        if (this.jadhavOnly) {
+            return STATE_ESCAPING;
+        }
+
         boolean dogNearby = (dogPosition != null && this.r.distanceTo(dogPosition) <= this.dogDetectionRadius);
         boolean neighborEscaping = enableContagion
                 && perceivedNeighbors.stream().anyMatch(s -> s.q == STATE_ESCAPING);
@@ -149,11 +170,6 @@ public class Sheep extends Entity {
         // Threat detection or social contagion triggers Escaping (q2)
         if (dogNearby || neighborEscaping) {
             return STATE_ESCAPING;
-        }
-
-        // Pure Jadhav mode: q1 (Foraging) is forbidden; only q0 (Grazing) or q2 (Escaping) exist
-        if (this.jadhavOnly) {
-            return STATE_GRAZING;
         }
 
         // Combined model: stochastic transitions between Grazing (q0) and Foraging (q1)
@@ -169,7 +185,7 @@ public class Sheep extends Entity {
         return STATE_GRAZING;
     }
 
-    private Vector computeDesireVector(List<Sheep> neighbors, Vector dogPosition, int state) {
+    private Vector computeDesireVector(List<Sheep> sortedOthers, List<Sheep> metricNeighbors, Vector dogPosition, int state) {
         // Inertial persistence: alpha * e(phi_i^n)
         Vector u = this.e.mult(this.w_inertia);
 
@@ -177,9 +193,9 @@ public class Sheep extends Entity {
             // Metric neighborhood: local repulsion to spread out while grazing
             Vector rep = new Vector();
             int countRep = 0;
-            for (Sheep other : neighbors) {
+            for (Sheep other : metricNeighbors) {
                 double d = this.r.distanceTo(other.r);
-                if (d < this.forageRadius) {
+                if (d < this.forageRadius && d > 1e-9) {
                     rep = rep.add(this.r.sub(other.r).normalize());
                     countRep++;
                 }
@@ -188,44 +204,65 @@ public class Sheep extends Entity {
                 u = u.add(rep.div(countRep).mult(this.w_rep));
             }
         } else if (state == STATE_ESCAPING) {
-            // Exact Jadhav et al. (2024) vector summation in q2:
-            // 1. Attraction over n_Att nearest neighbors
-            int attLimit = Math.min(this.nAtt, neighbors.size());
-            if (attLimit > 0) {
+            // Exact Jadhav et al. (2024) selective attention neighborhood (Section III.C & Fig. 8):
+            // 1. Consider K_atr nearest neighbors (topological, independent of metric cutoff in jadhav_only)
+            List<Sheep> candidatePool = this.jadhavOnly ? sortedOthers : metricNeighbors;
+            int poolSize = Math.min(this.kNearest, candidatePool.size());
+
+            if (poolSize > 0) {
+                List<Sheep> kNearestPool = new ArrayList<>(candidatePool.subList(0, poolSize));
+                Collections.shuffle(kNearestPool, this.random);
+
+                // 2. Randomly select n_Att neighbors from the K_atr nearest for attraction
+                int attLimit = Math.min(this.nAtt, kNearestPool.size());
+                List<Sheep> attNeighbors = kNearestPool.subList(0, attLimit);
                 Vector att = new Vector();
-                for (int i = 0; i < attLimit; i++) {
-                    att = att.add(neighbors.get(i).r.sub(this.r).normalize());
+                for (Sheep target : attNeighbors) {
+                    Vector diff = target.r.sub(this.r);
+                    if (diff.norm() > 1e-9) {
+                        att = att.add(diff.normalize());
+                    }
                 }
                 u = u.add(att.div(attLimit).mult(this.w_att));
-            }
 
-            // 2. Alignment over n_Ali nearest neighbors
-            int aliLimit = Math.min(this.nAli, neighbors.size());
-            if (aliLimit > 0) {
-                Vector ali = new Vector();
-                for (int i = 0; i < aliLimit; i++) {
-                    ali = ali.add(neighbors.get(i).e);
+                // 3. Randomly sample n_Ali <= n_Att neighbors FROM the chosen n_Att set for alignment
+                int aliLimit = Math.min(this.nAli, attNeighbors.size());
+                if (aliLimit > 0) {
+                    List<Sheep> aliPool = new ArrayList<>(attNeighbors);
+                    Collections.shuffle(aliPool, this.random);
+                    Vector ali = new Vector();
+                    for (int i = 0; i < aliLimit; i++) {
+                        ali = ali.add(aliPool.get(i).e);
+                    }
+                    u = u.add(ali.div(aliLimit).mult(this.w_ali));
                 }
-                u = u.add(ali.div(aliLimit).mult(this.w_ali));
             }
 
-            // 3. Short-range repulsion over all neighbors within d_Rep
+            // 4. Short-range repulsion over all neighbors closer than d_Rep (R_a)
             Vector rep = new Vector();
             int countRep = 0;
-            for (Sheep other : neighbors) {
-                if (this.r.distanceTo(other.r) < this.repulsionRadius) {
-                    rep = rep.add(this.r.sub(other.r).normalize());
-                    countRep++;
+            for (Sheep other : sortedOthers) {
+                double d = this.r.distanceTo(other.r);
+                if (d < this.repulsionRadius) {
+                    if (d > 1e-9) {
+                        rep = rep.add(this.r.sub(other.r).normalize());
+                        countRep++;
+                    }
+                } else {
+                    break;
                 }
             }
             if (countRep > 0) {
                 u = u.add(rep.div(countRep).mult(this.w_rep));
             }
 
-            // 4. Radial repulsion from herding dog within R_D
-            if (dogPosition != null && this.r.distanceTo(dogPosition) <= this.dogDetectionRadius) {
-                Vector awayFromDog = this.r.sub(dogPosition).normalize();
-                u = u.add(awayFromDog.mult(this.w_dog));
+            // 5. Radial repulsion from herding dog within R_D
+            if (dogPosition != null) {
+                double distDog = this.r.distanceTo(dogPosition);
+                if (distDog <= this.dogDetectionRadius && distDog > 1e-9) {
+                    Vector awayFromDog = this.r.sub(dogPosition).normalize();
+                    u = u.add(awayFromDog.mult(this.w_dog));
+                }
             }
         }
 

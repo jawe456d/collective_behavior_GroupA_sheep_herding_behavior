@@ -14,6 +14,7 @@ public class Sheep extends Entity {
      * q = 1: Foraging (slow walking, metric neighborhood — disabled when jadhavOnly = true)
      * q = 2: Escaping (fast running, Jadhav vector summation model)
      */
+
     public static final int STATE_GRAZING = 0;
     public static final int STATE_FORAGING = 1;
     public static final int STATE_ESCAPING = 2;
@@ -24,6 +25,7 @@ public class Sheep extends Entity {
     // Speeds
     private final double v_walk;
     private final double v_run;
+    private final double v_graze;
 
     // Perception & Jadhav neighborhood parameters
     private final double forageRadius;
@@ -41,6 +43,16 @@ public class Sheep extends Entity {
     private final double w_rep;     // w_Rep
     private final double w_dog;     // w_Dog
     private final double w_noise;   // epsilon
+    private final double w_flockGrazing;
+
+    // Ginelli et al. grazing noise and other parameters
+    private final double grazingNoise;
+    private final double ginelliK;
+    private final double ginelliRhoC;
+    private final double ginelliEta;      // η  (noise amplitude, paper: 0.13)
+    private final double ginelliR0;       // r0 (metric interaction distance, paper: 1 m)
+    private final double tau01, tau10;    // τ0→1 = 35 s, τ1→0 = 8 s
+    private final double alphaMim;        // α = 15
 
     // Spontaneous transition probability for combined model (Grazing <-> Foraging)
     private final double p_01;
@@ -63,6 +75,7 @@ public class Sheep extends Entity {
         this.e = initialHeading.toVector();
 
         // Speeds
+        this.v_graze = parameters.getDouble("sheep.graze_speed", 0.1);
         this.v_walk = parameters.getDouble("sheep.walk_speed", 0.3);
         this.v_run = parameters.getDouble("sheep.run_speed", 1.0);
 
@@ -75,6 +88,17 @@ public class Sheep extends Entity {
         this.nAtt = parameters.getInt("sheep.jadhav_n_att", 4);
         this.nAli = parameters.getInt("sheep.jadhav_n_ali", 1);
 
+        // Neighborhood radius and noise (Ginelli et al. values)
+        // use same perception radius as Jadhav?
+        this.grazingNoise = parameters.getDouble("sheep.graze_noise", 0.05) * Math.PI;
+        this.ginelliK = parameters.getDouble("sheep.ginelliK", 0.5);
+        this.ginelliRhoC = parameters.getDouble("sheep.ginelliRho", 0.5);
+        this.ginelliEta = parameters.getDouble("sheep.ginelli_eta", 0.13);
+        this.ginelliR0  = parameters.getDouble("sheep.ginelli_r0", 15.0);
+        this.tau01      = parameters.getDouble("sheep.tau_0to1", 35.0);
+        this.tau10      = parameters.getDouble("sheep.tau_1to0", 8.0);
+        this.alphaMim   = parameters.getDouble("sheep.mimetic_alpha", 15.0);
+
         // Weights
         this.w_inertia = parameters.getDouble("sheep.w_inertia", 0.5);
         this.w_att = parameters.getDouble("sheep.w_att", 1.5);
@@ -82,6 +106,7 @@ public class Sheep extends Entity {
         this.w_rep = parameters.getDouble("sheep.w_rep", 2.0);
         this.w_dog = parameters.getDouble("sheep.w_dog", 1.0);
         this.w_noise = parameters.getDouble("sheep.w_noise", 0.3);
+        this.w_flockGrazing = parameters.getDouble("sheep.w_flock", 0.7);
 
         // Spontaneous grazing/foraging transition rates (per second)
         this.p_01 = parameters.getDouble("sheep.p_grazing_to_foraging", 0.05);
@@ -89,7 +114,7 @@ public class Sheep extends Entity {
 
         // Initial state
         this.q = this.jadhavOnly ? STATE_ESCAPING : STATE_GRAZING;
-        this.v = (this.q == STATE_ESCAPING) ? this.v_run : 0.0;
+        this.v = (this.q == STATE_ESCAPING) ? this.v_run : this.v_graze;
         this.ve = this.e.mult(this.v);
 
         this.nextPosition = this.r;
@@ -108,12 +133,21 @@ public class Sheep extends Entity {
 
         this.nextState = evaluateState(perceivedNeighbors, dogPosition, dt);
 
-        if (this.nextState == STATE_GRAZING) {
-            this.v = 0.0;
-            this.nextPhi = this.phi;
-            this.nextPosition = this.r;
+
+        if (this.nextState != STATE_ESCAPING) {
+            ginelliStep(perceivedNeighbors, dt);
             return;
         }
+
+        //if (this.nextState == STATE_GRAZING) {
+        //    Vector grazeDesire = computeDesireVector(sortedOthers, perceivedNeighbors, dogPosition, this.nextState);
+        //    if (grazeDesire.norm() > 1e-9) {
+        //        this.nextPhi = Angle.fromVector(grazeDesire);
+        //    }
+        //    this.v = this.v_graze;                          // was: 0.0
+        //    this.nextPosition = this.r.add(this.nextPhi.toVector().mult(this.v * dt));
+        //    return;
+        //}
 
         Vector desireVector = computeDesireVector(sortedOthers, perceivedNeighbors, dogPosition, this.nextState);
         this.nextPhi = (desireVector.norm() > 1e-9) ? Angle.fromVector(desireVector) : this.phi;
@@ -172,17 +206,19 @@ public class Sheep extends Entity {
             return STATE_ESCAPING;
         }
 
-        // Combined model: stochastic transitions between Grazing (q0) and Foraging (q1)
-        if (this.q == STATE_ESCAPING) {
-            return STATE_GRAZING; // Settle back to grazing once threat is gone
+        int nWalk = 0, nRest = 0;
+        for (Sheep s : perceivedNeighbors) {
+            if (this.r.distanceTo(s.r) > this.ginelliR0) continue;
+            if (s.q == STATE_GRAZING) nRest++; else nWalk++;
         }
+
         if (this.q == STATE_GRAZING) {
-            return (random.nextDouble() < this.p_01 * dt) ? STATE_FORAGING : STATE_GRAZING;
+            double rate = (1.0 + this.alphaMim * nWalk) / this.tau01;
+            return (random.nextDouble() < Math.min(1.0, rate * dt)) ? STATE_FORAGING : STATE_GRAZING;
+        } else {
+            double rate = (1.0 + this.alphaMim * nRest) / this.tau10;
+            return (random.nextDouble() < Math.min(1.0, rate * dt)) ? STATE_GRAZING : STATE_FORAGING;
         }
-        if (this.q == STATE_FORAGING) {
-            return (random.nextDouble() < this.p_10 * dt) ? STATE_GRAZING : STATE_FORAGING;
-        }
-        return STATE_GRAZING;
     }
 
     private Vector computeDesireVector(List<Sheep> sortedOthers, List<Sheep> metricNeighbors, Vector dogPosition, int state) {
@@ -203,6 +239,23 @@ public class Sheep extends Entity {
             if (countRep > 0) {
                 u = u.add(rep.div(countRep).mult(this.w_rep));
             }
+        } else if (state == STATE_GRAZING) {
+            // circular mean over self + perceived neighbours (respects perceptionRadius)
+            double sumCos = this.e.x;
+            double sumSin = this.e.y;
+            for (Sheep other : metricNeighbors) {
+                sumCos += Math.cos(other.phi.toRadians());
+                sumSin += Math.sin(other.phi.toRadians());
+            }
+            Vector flockHeading = new Vector(sumCos, sumSin).normalize();   // never zero now
+            double noiseAngle = (random.nextDouble() * 2.0 - 1.0) * this.grazingNoise;
+
+            return this.e.mult(this.w_flockGrazing)
+                    .add(flockHeading.mult(1.0 - this.w_flockGrazing))
+                    .add(Vector.fromAngle(noiseAngle).mult(this.w_flockGrazing))
+                    .mult(this.v_graze);
+
+            //return u;
         } else if (state == STATE_ESCAPING) {
             // Exact Jadhav et al. (2024) selective attention neighborhood (Section III.C & Fig. 8):
             // 1. Consider K_atr nearest neighbors (topological, independent of metric cutoff in jadhav_only)
@@ -272,6 +325,29 @@ public class Sheep extends Entity {
 
         return u;
     }
+
+    private void ginelliStep(List<Sheep> nb, double dt) {
+        double sx = this.e.x, sy = this.e.y;                // drop this line if self is excluded
+        int n = 0;
+        for (Sheep o : nb) {
+            if (this.r.distanceTo(o.r) <= this.ginelliR0) { sx += o.e.x; sy += o.e.y; n++; }
+        }
+
+        if (this.nextState == STATE_GRAZING) {              // stationary: no motion, no turning
+            this.nextPhi = this.phi;
+            this.v = 0.0;
+            this.nextPosition = this.r;
+            return;
+        }
+
+        double meanHeading = (n == 0) ? this.phi.toRadians() : Math.atan2(sy, sx);
+        double psi = (random.nextDouble() * 2.0 - 1.0) * this.ginelliEta * Math.PI;
+        this.nextPhi = new Angle(meanHeading + psi);
+
+        this.v = this.v_walk;                               // v1 = 0.15 m/s, no rho ramp
+        this.nextPosition = this.r.add(this.nextPhi.toVector().mult(this.v * dt));
+    }
+
 
     public Vector getPosition() { return this.r; }
     public Vector getDirection() { return this.e; }

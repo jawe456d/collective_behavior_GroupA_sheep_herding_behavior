@@ -8,6 +8,7 @@ import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -17,15 +18,56 @@ import java.util.Map;
 public class Params {
     private final Map<String, Object> values;
 
+
     public Params(String filePath) {
         try {
             String content = Files.readString(Path.of(filePath));
             Type mapType = new TypeToken<>() {}.getType();
             Map<String, Object> parsed = new Gson().fromJson(content, mapType);
-            this.values = (parsed != null) ? parsed : Collections.emptyMap();
+            this.values = (parsed != null) ? parsed : new LinkedHashMap<>();
         } catch (IOException e) {
             throw new RuntimeException("Failed to read parameter file: " + filePath, e);
         }
+    }
+
+    /** Deep copy constructor: the copy can be mutated without touching the original. */
+    public Params(Params other) {
+        this.values = deepCopy(other.values);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> deepCopy(Map<String, Object> source) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : source.entrySet()) {
+            Object value = entry.getValue();
+            copy.put(entry.getKey(), (value instanceof Map) ? deepCopy((Map<String, Object>) value) : value);
+        }
+        return copy;
+    }
+
+    /**
+     * Sets a flat ("l_sep") or nested ("dog.l_sep") key, creating intermediate maps
+     * as needed. Only affects this instance, never the JSON file on disk.
+     */
+    @SuppressWarnings("unchecked")
+    public Params set(String key, Object value) {
+        String[] parts = key.split("\\.");
+        Map<String, Object> current = this.values;
+        for (int i = 0; i < parts.length - 1; i++) {
+            Object child = current.get(parts[i]);
+            if (!(child instanceof Map)) {
+                child = new LinkedHashMap<String, Object>();
+                current.put(parts[i], child);
+            }
+            current = (Map<String, Object>) child;
+        }
+        current.put(parts[parts.length - 1], value);
+        return this;
+    }
+
+    /** Returns a modified copy; the receiver is left untouched. */
+    public Params with(String key, Object value) {
+        return new Params(this).set(key, value);
     }
 
     /**

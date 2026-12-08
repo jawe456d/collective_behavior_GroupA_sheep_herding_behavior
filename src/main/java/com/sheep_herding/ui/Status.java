@@ -18,6 +18,7 @@ public class Status {
     private final boolean showElongation;
     private final boolean showDogMetrics;
     private final boolean showStates;
+    private boolean dogVisible = true;   // view filter set by the Dog ON/OFF button
 
     public Status(Params gfxParams) {
         this.visible = gfxParams.getBoolean("status.visible", true);
@@ -31,6 +32,11 @@ public class Status {
         this.showElongation = gfxParams.getBoolean("status.show_elongation", true);
         this.showDogMetrics = gfxParams.getBoolean("status.show_dog_metrics", true);
         this.showStates = gfxParams.getBoolean("status.show_states", true);
+    }
+
+    /** Hides the dog block in the HUD without touching the recorded data. */
+    public void setDogVisible(boolean visible) {
+        this.dogVisible = visible;
     }
 
     public void draw(MyCanvas canvas, ReplayData.MetricsSnapshot m, int frameIndex, int totalFrames) {

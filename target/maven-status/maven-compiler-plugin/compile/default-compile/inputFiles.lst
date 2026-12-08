@@ -1,15 +1,15 @@
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Angle.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Entity.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Herding_Dog.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Main.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Params.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Sheep.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Simulation.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\Graphics.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\Graphics_Herding_Dog.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\Graphics_Shape.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\Graphics_Sheep.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\MyCanvas.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\ReplayData.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\ui\Status.java
-C:\Users\Dauri\OneDrive - Université Grenoble Alpes\INFO5\S9\CB - Collective Behaviour\collective_behavior\src\main\java\com\sheep_herding\Vector.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Simulation.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Main.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Herding_Dog.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Entity.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/ReplayData.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Sheep.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Vector.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/Graphics_Sheep.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/MyCanvas.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/Graphics_Herding_Dog.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Params.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/Angle.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/Graphics_Shape.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/Graphics.java
+/home/kenny/Desktop/uni ljubljana/collective_behaviour_new/collective_behavior_GroupA_sheep_herding_behavior/src/main/java/com/sheep_herding/ui/Status.java

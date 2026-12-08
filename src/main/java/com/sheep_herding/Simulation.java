@@ -21,7 +21,7 @@ public class Simulation {
     private final double fieldX;
     private final double fieldY;
     private final Vector targetPosition;
-    private final boolean enableDog;
+    private boolean enableDog;
     private final boolean canCrossBoundaries;
 
     private final List<Sheep> flock;
@@ -79,7 +79,17 @@ public class Simulation {
         double initFlockX = parameters.getDouble("simulation.initial_flock_x", 40.0);
         double initFlockY = parameters.getDouble("simulation.initial_flock_y", 40.0);
         double initRadius = parameters.getDouble("simulation.initial_flock_radius", 8.0);
-        Vector flockCenter = new Vector(initFlockX, initFlockY);
+        //Vector flockCenter = new Vector(initFlockX, initFlockY);
+
+        // Keep the spawn disk inside the pasture. With can_cross_boundaries=false a sheep
+        // placed outside would be clamped on the very first step, which stacks the flock
+        // against the fence, so the disk is clipped here instead.
+        double[] clip = clipSpawnDisk(initFlockX, initFlockY, initRadius);
+        double centerX = clip[0];
+        double centerY = clip[1];
+        double radius = clip[2];
+        Vector flockCenter = new Vector(centerX, centerY);
+
 
         // Spawn sheep uniformly within disk of radius initial_flock_radius
         for (int i = 0; i < nSheep; i++) {
@@ -105,6 +115,50 @@ public class Simulation {
 
             this.dog = new Herding_Dog(parameters, dogStartPos, dogHeading);
         }
+    }
+    /**
+     * Returns {centerX, centerY, radius} for the spawn disk, guaranteed to lie inside
+     * [0, fieldX] x [0, fieldY] when boundaries are closed.
+     *
+     * <p>The radius is first reduced to what the pasture can hold around the requested
+     * centre; if that leaves less than 2 m of spread (centre hugging an edge or corner),
+     * the centre is pulled inside first.
+     */
+    private double[] clipSpawnDisk(double requestedX, double requestedY, double requestedRadius) {
+        final double minRadius = 2.0;
+
+        double cx = requestedX;
+        double cy = requestedY;
+        double radius = Math.max(0.0, requestedRadius);
+
+        if (canCrossBoundaries) {
+            return new double[]{cx, cy, radius};   // open field: nothing to clip against
+        }
+
+        // Largest radius that still fits around (cx, cy) without leaving the pasture
+        double maxRadius = Math.max(0.0, Math.min(Math.min(cx, fieldX - cx), Math.min(cy, fieldY - cy)));
+        if (maxRadius >= minRadius) {
+            return new double[]{cx, cy, Math.min(radius, maxRadius)};
+        }
+
+        // Centre too close to an edge or corner: move it inward, then keep what fits
+        cx = Math.max(radius, Math.min(cx, fieldX - radius));
+        cy = Math.max(radius, Math.min(cy, fieldY - radius));
+        radius = Math.min(radius, Math.max(0.0, Math.min(Math.min(cx, fieldX - cx), Math.min(cy, fieldY - cy))));
+        return new double[]{cx, cy, radius};
+    }
+
+    /**
+     * Largest useful initial_flock_radius for the configured flock centre. The UI clamps
+     * its text field against the same limit.
+     */
+    public double getMaxSpawnRadius() {
+        double cx = parameters.getDouble("simulation.initial_flock_x", 40.0);
+        double cy = parameters.getDouble("simulation.initial_flock_y", 40.0);
+        if (canCrossBoundaries) {
+            return 0.5 * Math.hypot(fieldX, fieldY);
+        }
+        return Math.max(0.0, Math.min(Math.min(cx, fieldX - cx), Math.min(cy, fieldY - cy)));
     }
 
     private void initializeLoggers() {
@@ -331,6 +385,23 @@ public class Simulation {
     public double getFieldX() { return fieldX; }
     public double getFieldY() { return fieldY; }
     public boolean isFinished() { return finished; }
+    /**
+     * Enables/disables the dog at any point, including mid-run. The next step stops
+     * updating the dog and stops applying the dog-repulsion term (dogPos = null).
+     */
+    public void setDogEnabled(boolean enabled) {
+        this.enableDog = enabled;
+    }
+
+    public boolean isDogEnabled() { return enableDog; }
+
+    /** Releases the log handles and leaves the loop before max_time_sec. */
+    public void stop() {
+        if (!finished) {
+            finished = true;
+            closeLoggers();
+        }
+    }
     public File getMovementFile() { return movementFile; }
     public File getMetricsFile() { return metricsFile; }
 }

@@ -1,6 +1,7 @@
 package com.sheep_herding.ui;
 
 import com.sheep_herding.Params;
+import com.sheep_herding.Simulation;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.scene.Cursor;
@@ -9,7 +10,9 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
+import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
@@ -20,6 +23,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.*;
 
 public class Graphics extends Application {
@@ -73,12 +77,33 @@ public class Graphics extends Application {
     private Button stopButton;
     private Button previousButton;
     private Button nextButton;
+    private Button disableDogButton;
+    private Button rerunButton;
+    private Button respawnButton;
+    private TextField spawnRadiusField;
+    private Label runInfoLabel;
     private Slider timelineSlider;
+
+    // Live re-run state
+    private Params simParams;
+    private long currentSeed;
+    private long rerunCounter = 0L;
+    private boolean dogEnabled;
+    private double spawnRadius;
+    private boolean rerunning = false;
+    // Live (non-blocking) simulation handle, used by the "apply now" dog toggle
+    private Simulation liveSim;
 
     @Override
     public void start(Stage primaryStage) throws Exception {
         this.gfxParams = new Params("graphics_parameters.json");
         this.replayData = new ReplayData(pendingMovementFile, pendingMetricsFile);
+
+        // Copy so UI overrides never leak into the batch config or into parameters.json
+        this.simParams = (pendingSimParams != null) ? new Params(pendingSimParams) : null;
+        this.currentSeed = (simParams != null) ? simParams.getInt("simulation.min_seed", 42) : 42L;
+        this.dogEnabled = (simParams != null) && simParams.getBoolean("modes.enable_dog", true);
+        this.spawnRadius = (simParams != null) ? simParams.getDouble("simulation.initial_flock_radius", 8.0) : 8.0;
 
         double winW = gfxParams.getDouble("window.width", 1000.0);
         double winH = gfxParams.getDouble("window.height", 900.0);
@@ -195,6 +220,27 @@ public class Graphics extends Application {
             selectFrame(currentFrame + 1);
         });
 
+        // Re-run controls: [Dog ON/OFF] [Rerun] [spawn r] [Rerun spread out]  <info>
+        disableDogButton = new Button(dogEnabled ? "Dog: ON" : "Dog: OFF");
+        disableDogButton.setPrefWidth(90);
+        disableDogButton.setOnAction(e -> toggleDog());
+
+        rerunButton = new Button("Rerun");
+        rerunButton.setPrefWidth(70);
+        rerunButton.setOnAction(e -> rerun(Collections.emptyMap(), "same"));
+
+        spawnRadiusField = new TextField(String.format(java.util.Locale.US, "%.1f", spawnRadius));
+        spawnRadiusField.setPrefWidth(60);
+        spawnRadiusField.setPromptText("spawn r (m)");
+
+        respawnButton = new Button("Rerun spread out");
+        respawnButton.setPrefWidth(140);
+        respawnButton.setOnAction(e -> rerunWithSpreadSpawn());
+
+        runInfoLabel = new Label();
+        runInfoLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #555555;");
+        updateRunInfo();
+
         // Freeze playback while user holds/drags slider; jump immediately on click/drag
         timelineSlider.setOnMousePressed(e -> userDraggingSlider = true);
         timelineSlider.setOnMouseReleased(e -> {
@@ -206,6 +252,11 @@ public class Graphics extends Application {
             selectFrame((int) Math.round(newV.doubleValue()));
         });
 
+        HBox runBar = new HBox(8, disableDogButton, rerunButton, spawnRadiusField, respawnButton, runInfoLabel);
+        runBar.setAlignment(Pos.CENTER_LEFT);
+        runBar.setPadding(new Insets(6, 12, 6, 12));
+        runBar.setStyle("-fx-background-color: #EAEDE9; -fx-border-color: #BDBDBD; -fx-border-width: 1 0 0 0;");
+
         HBox bottomBar = new HBox(10, startButton, stopButton, previousButton, nextButton, timelineSlider);
         bottomBar.setAlignment(Pos.CENTER_LEFT);
         bottomBar.setPadding(new Insets(8, 12, 8, 12));
@@ -215,6 +266,7 @@ public class Graphics extends Application {
         BorderPane root = new BorderPane();
         root.setCenter(canvasPane);
         root.setBottom(bottomBar);
+        root.setTop(runBar);
 
         Scene scene = new Scene(root, winW, winH);
         primaryStage.setTitle(title);
@@ -257,6 +309,145 @@ public class Graphics extends Application {
         };
         timer.start();
     }
+
+    // ------------------------------------------------------------------
+    // Live re-run and live dog toggle
+    // ------------------------------------------------------------------
+
+    /**
+     * Applies the dog setting immediately: hides the dog in the current view (replay is
+     * data-driven, so nothing can be removed retroactively) and, if a run is in flight,
+     * switches it off for that run as well. Then re-runs headlessly so the recorded
+     * frames already reflect the new setting.
+     */
+    private void toggleDog() {
+        dogEnabled = !dogEnabled;
+        disableDogButton.setText(dogEnabled ? "Dog: ON" : "Dog: OFF");
+        applyDogVisibility();
+        if (liveSim != null) {
+            liveSim.setDogEnabled(dogEnabled);
+        }
+        rerun(Collections.emptyMap(), dogEnabled ? "dog-on" : "dog-off");
+    }
+
+    /** Greys out the dog in the HUD and skips dog glyphs in the current frame. */
+    private void applyDogVisibility() {
+        statusOverlay.setDogVisible(dogEnabled);
+        renderFrame(currentFrame);
+        updateRunInfo();
+    }
+
+    /** Re-runs with a larger initial spawn disk, so the flock starts spread out. */
+    private void rerunWithSpreadSpawn() {
+        double requested = spawnRadius;
+        try {
+            requested = Double.parseDouble(spawnRadiusField.getText().trim().replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+            // keep the previous radius
+        }
+        // Largest disk that still fits inside the pasture around the flock centre, so the
+        // spawned sheep never start outside the visible field.
+        double maxRadius = spawnLimitFor(simParams);
+        spawnRadius = (Double.isFinite(requested) && requested > 0.0)
+                ? Math.min(requested, maxRadius)
+                : Math.min(Math.max(8.0, 0.25 * maxRadius), maxRadius);
+        spawnRadiusField.setText(String.format(java.util.Locale.US, "%.1f", spawnRadius));
+
+        Map<String, Object> overrides = new LinkedHashMap<>();
+        overrides.put("simulation.initial_flock_radius", spawnRadius);
+        rerun(overrides, "spread" + (int) spawnRadius);
+    }
+    /**
+     * Builds a parameter copy with the overrides, runs a fresh Simulation headlessly and
+     * replaces the replay frame source. The stage stays open - no second Application.launch.
+     */
+    private void rerun(Map<String, Object> overrides, String tag) {
+        if (rerunning || simParams == null) {
+            return;
+        }
+        rerunning = true;
+        stopPlayback();
+        setReRunControlsDisabled(true);
+
+        try {
+            rerunCounter++;
+            Params runParams = new Params(simParams)
+                    .set("modes.enable_dog", dogEnabled)
+                    .set("logging.compute_video", false)   // headless: never launch a nested JavaFX app
+                    .set("logging.n_repetitions", 1)
+                    .set("logging.n_log_movement", 1)
+                    .set("logging.run_tag", "_ui" + rerunCounter + "_" + tag);
+            for (Map.Entry<String, Object> override : overrides.entrySet()) {
+                runParams.set(override.getKey(), override.getValue());
+            }
+
+            Simulation sim = new Simulation(runParams, currentSeed, true);
+            this.liveSim = sim;              // so the toggle can reach it mid-run
+            sim.runAll();
+            this.liveSim = null;
+
+            File movementFile = sim.getMovementFile();
+            File metricsFile = sim.getMetricsFile();
+            if (movementFile == null) {
+                throw new IllegalStateException("re-run produced no movement log");
+            }
+
+            this.simParams = runParams;
+            this.replayData = new ReplayData(movementFile, metricsFile);
+            this.pendingDt = runParams.getDouble("simulation.dt", pendingDt);
+            this.currentFrame = 0;
+
+            timelineSlider.setMax(Math.max(0, replayData.getFrameCount() - 1));
+            timelineSlider.setValue(0);
+            updatePlaybackControls();
+            renderFrame(0);
+            updateRunInfo();
+        } catch (RuntimeException | IOException ex) {
+            runInfoLabel.setText("Re-run failed: " + ex.getMessage());
+            ex.printStackTrace();
+        } finally {
+            this.liveSim = null;
+            setReRunControlsDisabled(false);
+            rerunning = false;
+        }
+    }
+
+    /**
+     * Mirror of Simulation.clipSpawnDisk: largest initial_flock_radius that keeps the whole
+     * spawn disk inside [0, fieldX] x [0, fieldY]. Returns the diagonal half-length when
+     * boundaries are open, which is the point where a disk stops being meaningful.
+     */
+    private double spawnLimitFor(Params p) {
+        if (p == null) {
+            return 0.0;
+        }
+        double fieldX = p.getDouble("simulation.field_x", 250.0);
+        double fieldY = p.getDouble("simulation.field_y", 250.0);
+        if (p.getBoolean("modes.can_cross_boundaries", true)) {
+            return 0.5 * Math.hypot(fieldX, fieldY);
+        }
+        double cx = p.getDouble("simulation.initial_flock_x", 40.0);
+        double cy = p.getDouble("simulation.initial_flock_y", 40.0);
+        return Math.max(0.0, Math.min(Math.min(cx, fieldX - cx), Math.min(cy, fieldY - cy)));
+    }
+
+
+    private void setReRunControlsDisabled(boolean disabled) {
+        disableDogButton.setDisable(disabled);
+        rerunButton.setDisable(disabled);
+        spawnRadiusField.setDisable(disabled);
+        respawnButton.setDisable(disabled);
+    }
+
+    private void updateRunInfo() {
+        if (runInfoLabel == null) {
+            return;
+        }
+        runInfoLabel.setText(String.format(java.util.Locale.US,
+                "dog %s | spawn r=%.1f m | seed %d | run #%d",
+                dogEnabled ? "ON" : "OFF", spawnRadius, currentSeed, rerunCounter));
+    }
+
 
     private void stopPlayback() {
         isPlaying = false;

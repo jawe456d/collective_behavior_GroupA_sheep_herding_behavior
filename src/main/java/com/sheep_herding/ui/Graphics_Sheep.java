@@ -20,6 +20,7 @@ public class Graphics_Sheep implements Graphics_Shape {
         this.headColor = Color.web(gfxParams.getString("sheep.head_color", "#2B2B2B"));
         this.outlineColor = Color.web(gfxParams.getString("sheep.outline_color", "#1A1A1A"));
         this.outlineThickness = gfxParams.getDouble("sheep.outline_thickness_px", 1.2);
+
     }
 
     @Override
@@ -39,6 +40,8 @@ public class Graphics_Sheep implements Graphics_Shape {
         double headRy = ry * 0.55;
         canvas.setFillColor(headColor);
         canvas.drawOval(x + rx * 0.78, y, headRx, headRy, false);
+
+
 
         canvas.restore();
     }

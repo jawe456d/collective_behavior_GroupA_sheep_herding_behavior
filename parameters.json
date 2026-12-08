@@ -5,7 +5,7 @@
     "max_time_sec": 500,
     "field_x": 250.0,
     "field_y": 250.0,
-    "n_sheep": 14,
+    "n_sheep": 20,
     "initial_flock_x": 40.0,
     "initial_flock_y": 40.0,
     "initial_flock_radius": 8.0,
@@ -24,19 +24,21 @@
   },
 
   "modes": {
-    "jadhav_only": true,
+    "jadhav_only": false,
     "enable_dog": true,
     "enable_contagion": true,
     "can_cross_boundaries": false
   },
 
   "sheep": {
+    "forage_speed": 0.05,
+    "graze_speed": 0.4,
     "walk_speed": 0.3,
     "run_speed": 1.0,
     "forage_radius": 5.0,
-    "perception_radius": 25.0,
+    "perception_radius": 15.0,
     "repulsion_radius": 2.0,
-    "dog_detection_radius": 12.0,
+    "dog_detection_radius": 8.0,
     "jadhav_k_nearest": 10,
     "jadhav_n_att": 4,
     "jadhav_n_ali": 1,
@@ -47,8 +49,19 @@
     "w_dog": 1.0,
     "w_wall": 2.5,
     "w_noise": 1.5,
+    "w_flockGrazing": 0.7,
     "p_grazing_to_foraging": 0.05,
-    "p_foraging_to_grazing": 0.05
+    "p_foraging_to_grazing": 0.05,
+    "grazingNoise": 0.05,
+    "ginelliK": 0.5,
+    "ginelliRho": 0.45,
+    "ginelli_eta": 0.13,
+    "ginelli_r0": 1.0,
+    "tau_0to1": 35,
+    "tau_1to0": 8,
+    "mimetic_alpha": 15
+
+
   },
 
   "dog": {

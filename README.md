@@ -101,7 +101,7 @@ Grounded in these empirical and theoretical studies, our agent-based simulation 
 
 2. **Second Report — 11/12/26**  
    *Goal:* Revise the manuscript following peer feedback using the IMRAD structure. Define clear research questions, mathematical formulations, parameter tables, baseline reproduction of Jadhav et al. (2024), and quantitative validation metrics.
-   *Links:* [PDF](./Collective_behaviour_Seminar_Paper_2.pdf) | [Overleaf](https://www.overleaf.com/project/6b0d920c93dffb9e9e825c87)
+   *Links:* [PDF](./Collective_behaviour_Seminar_Paper_2..pdf) | [Overleaf](https://www.overleaf.com/project/6b0d920c93dffb9e9e825c87)
 
 4. **Final Report — 08/01/27**  
    *Goal:* Complete the 6-page PNAS-formatted scientific report comparing the Jadhav baseline, the combined Grazing/Foraging/Escaping model, individual heterogeneity, and collision/2D-shape extensions across multi-seed experiments.

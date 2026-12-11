@@ -97,7 +97,7 @@ Grounded in these empirical and theoretical studies, our agent-based simulation 
 
 1. **First Report — 13/11/26**  
    *Goal:* Provide an overview of existing literature regarding collective behaviors in sheep flocks and explain our modeling approach.  
-   *Links:* [PDF](./Collective_behaviour_Seminar_Paper_1.pdf) | [Overleaf](https://www.overleaf.com/project/6ae9ad2bda054dfc3f24fa3d/share#f4f74537224b2ce89bc3a88d6da158175baf27b9137c41c3)
+   *Links:* [PDF](./Collective_behavior_Seminar_Paper_1.pdf) | [Overleaf](https://www.overleaf.com/project/6ae9ad2bda054dfc3f24fa3d/share#f4f74537224b2ce89bc3a88d6da158175baf27b9137c41c3)
 
 2. **Second Report — 11/12/26**  
    *Goal:* Revise the manuscript following peer feedback using the IMRAD structure. Define clear research questions, mathematical formulations, parameter tables, baseline reproduction of Jadhav et al. (2024), and quantitative validation metrics.

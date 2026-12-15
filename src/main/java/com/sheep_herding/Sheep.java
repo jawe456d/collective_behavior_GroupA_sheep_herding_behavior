@@ -259,7 +259,8 @@ public class Sheep extends Entity {
         } else if (state == STATE_ESCAPING) {
             // Exact Jadhav et al. (2024) selective attention neighborhood (Section III.C & Fig. 8):
             // 1. Consider K_atr nearest neighbors (topological, independent of metric cutoff in jadhav_only)
-            List<Sheep> candidatePool = this.jadhavOnly ? sortedOthers : metricNeighbors;
+            // List<Sheep> candidatePool = this.jadhavOnly ? sortedOthers : metricNeighbors;
+            List<Sheep> candidatePool = sortedOthers;
             int poolSize = Math.min(this.kNearest, candidatePool.size());
 
             if (poolSize > 0) {

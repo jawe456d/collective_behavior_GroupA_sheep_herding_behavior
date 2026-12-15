@@ -88,6 +88,7 @@ public class Graphics extends Application {
     private Params simParams;
     private long currentSeed;
     private long rerunCounter = 0L;
+    private boolean dogAllowed;
     private boolean dogEnabled;
     private double spawnRadius;
     private boolean rerunning = false;
@@ -102,7 +103,8 @@ public class Graphics extends Application {
         // Copy so UI overrides never leak into the batch config or into parameters.json
         this.simParams = (pendingSimParams != null) ? new Params(pendingSimParams) : null;
         this.currentSeed = (simParams != null) ? simParams.getInt("simulation.min_seed", 42) : 42L;
-        this.dogEnabled = (simParams != null) && simParams.getBoolean("modes.enable_dog", true);
+        this.dogAllowed = (simParams != null) && simParams.getBoolean("modes.enable_dog", true);
+        this.dogEnabled = dogAllowed;
         this.spawnRadius = (simParams != null) ? simParams.getDouble("simulation.initial_flock_radius", 8.0) : 8.0;
 
         double winW = gfxParams.getDouble("window.width", 1000.0);
@@ -223,6 +225,7 @@ public class Graphics extends Application {
         // Re-run controls: [Dog ON/OFF] [Rerun] [spawn r] [Rerun spread out]  <info>
         disableDogButton = new Button(dogEnabled ? "Dog: ON" : "Dog: OFF");
         disableDogButton.setPrefWidth(90);
+        disableDogButton.setDisable(!dogAllowed);
         disableDogButton.setOnAction(e -> toggleDog());
 
         rerunButton = new Button("Rerun");
@@ -321,6 +324,9 @@ public class Graphics extends Application {
      * frames already reflect the new setting.
      */
     private void toggleDog() {
+        if (!dogAllowed) {
+            return;
+        }
         dogEnabled = !dogEnabled;
         disableDogButton.setText(dogEnabled ? "Dog: ON" : "Dog: OFF");
         applyDogVisibility();
@@ -433,7 +439,7 @@ public class Graphics extends Application {
 
 
     private void setReRunControlsDisabled(boolean disabled) {
-        disableDogButton.setDisable(disabled);
+        disableDogButton.setDisable(disabled || !dogAllowed);
         rerunButton.setDisable(disabled);
         spawnRadiusField.setDisable(disabled);
         respawnButton.setDisable(disabled);

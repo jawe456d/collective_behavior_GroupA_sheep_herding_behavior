@@ -127,14 +127,16 @@ All simulation and rendering settings are externalized in two JSON files at the 
 * `initial_flock_x`, `initial_flock_y`: Initial spawn coordinates of the flock barycenter.
 * `initial_flock_radius`: Initial spawn radius of the flock around its center.
 * `initial_dog_distance`: Initial distance of the herding dog behind the flock barycenter.
+* `delay_dog_apparition`: Delay in seconds before the herding dog appears (`0.0` means immediate appearance).
 * `target_x`, `target_y`: Destination coordinates $\vec{r}_T$ toward which the dog drives the flock.
 
 #### `logging` & `modes`
 * `n_repetitions`, `n_log_movement`: Number of batch seeds to execute and how many trajectories to log.
 * `log_metrics`, `log_interval_steps`, `log_folder`: Enables CSV logging (`metrics_*.csv` and `trajectories_*.csv`) every $k$ steps into `log/`.
+* `log_name`: Optional custom name for the metrics and trajectory files (for example, `metrics_experimentA_seed43.csv` and `trajectories_experimentA_seed43.csv`); an empty string keeps the default filenames.
 * `compute_video`: Launches the interactive JavaFX replay window after the simulation completes.
 * `jadhav_only`: When `true`, disables Grazing/Foraging transitions so all sheep remain in the continuous active herding model of Jadhav et al. (2024).
-* `enable_dog`: Enables or disables the herding dog (null model when `false`).
+* `enable_dog`: Enables or disables the herding dog (null model when `false`; the dog cannot be re-enabled from the replay UI in this mode).
 * `enable_contagion`: Enables social alarm contagion when a perceived neighbor enters `Escaping` ($q = 2$).
 * `can_cross_boundaries`: Allows agents to cross arena borders (`true`) or reflects them at fences (`false`).
 

@@ -11,10 +11,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Centralized configuration loader backed by Gson.
- * Supports both flat keys ("l_sep") and dot-separated nested keys ("dog.l_sep").
- */
 public class Params {
     private final Map<String, Object> values;
 
@@ -45,10 +41,6 @@ public class Params {
         return copy;
     }
 
-    /**
-     * Sets a flat ("l_sep") or nested ("dog.l_sep") key, creating intermediate maps
-     * as needed. Only affects this instance, never the JSON file on disk.
-     */
     @SuppressWarnings("unchecked")
     public Params set(String key, Object value) {
         String[] parts = key.split("\\.");
@@ -70,9 +62,6 @@ public class Params {
         return new Params(this).set(key, value);
     }
 
-    /**
-     * Resolves flat keys ("l_sep") or nested dot-separated keys ("dog.l_sep").
-     */
     private Object resolve(String key) {
         if (values.containsKey(key)) {
             return values.get(key);

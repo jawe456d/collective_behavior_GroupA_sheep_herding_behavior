@@ -18,9 +18,11 @@ public class Simulation {
 
     private final double dt;
     private final double maxTimeSec;
+    private final double delayDogApparition;
     private final double fieldX;
     private final double fieldY;
     private final Vector targetPosition;
+    private final boolean dogAllowed;
     private boolean enableDog;
     private final boolean canCrossBoundaries;
 
@@ -36,6 +38,7 @@ public class Simulation {
     private final boolean logMovement;
     private final int logIntervalSteps;
     private final String logFolder;
+    private final String logName;
     private BufferedWriter metricsWriter;
     private BufferedWriter movementWriter;
     private File movementFile;
@@ -51,19 +54,22 @@ public class Simulation {
 
         this.dt = parameters.getDouble("simulation.dt", 1.0);
         this.maxTimeSec = parameters.getDouble("simulation.max_time_sec", 370.0);
+        this.delayDogApparition = parameters.getDouble("simulation.delay_dog_apparition", 0.0);
         this.fieldX = parameters.getDouble("simulation.field_x", 250.0);
         this.fieldY = parameters.getDouble("simulation.field_y", 250.0);
         this.targetPosition = new Vector(
                 parameters.getDouble("simulation.target_x", 210.0),
                 parameters.getDouble("simulation.target_y", 210.0)
         );
-        this.enableDog = parameters.getBoolean("modes.enable_dog", true);
+        this.dogAllowed = parameters.getBoolean("modes.enable_dog", true);
+        this.enableDog = dogAllowed;
         this.canCrossBoundaries = parameters.getBoolean("modes.can_cross_boundaries", true);
 
         this.logMetrics = parameters.getBoolean("logging.log_metrics", true);
         this.logMovement = logMovement;
         this.logIntervalSteps = Math.max(1, parameters.getInt("logging.log_interval_steps", 1));
         this.logFolder = parameters.getString("logging.log_folder", "log");
+        this.logName = parameters.getString("logging.log_name", "").trim();
 
         this.flock = new ArrayList<>();
         this.stepCount = 0;
@@ -104,17 +110,21 @@ public class Simulation {
         }
 
         // Spawn herding dog behind the flock along the target -> flock axis
-        if (enableDog) {
-            double dogDist = parameters.getDouble("simulation.initial_dog_distance", 15.0);
-            Vector flockToTarget = targetPosition.sub(flockCenter);
-            Vector behindDir = (flockToTarget.norm() > 1e-9)
-                    ? flockToTarget.normalize().mult(-1.0)
-                    : new Vector(-1.0, -1.0).normalize();
-            Vector dogStartPos = flockCenter.add(behindDir.mult(dogDist));
-            Angle dogHeading = Angle.fromVector(flockToTarget);
-
-            this.dog = new Herding_Dog(parameters, dogStartPos, dogHeading);
+        if (enableDog && delayDogApparition <= 0.0) {
+            initializeDog(flockCenter);
         }
+    }
+
+    // the dog will appear at "initial_dog_distance" of the flock barycenter
+    private void initializeDog(Vector flockCenter) {
+        double dogDist = parameters.getDouble("simulation.initial_dog_distance", 15.0);
+        Vector flockToTarget = targetPosition.sub(flockCenter);
+        Vector behindDir = (flockToTarget.norm() > 1e-9)
+                ? flockToTarget.normalize().mult(-1.0)
+                : new Vector(-1.0, -1.0).normalize();
+        Vector dogStartPos = flockCenter.add(behindDir.mult(dogDist));
+        Angle dogHeading = Angle.fromVector(flockToTarget);
+        this.dog = new Herding_Dog(parameters, dogStartPos, dogHeading);
     }
     /**
      * Returns {centerX, centerY, radius} for the spawn disk, guaranteed to lie inside
@@ -169,13 +179,13 @@ public class Simulation {
 
         try {
             if (logMetrics) {
-                metricsFile = new File(dir, String.format("metrics_%s_seed%d.csv", conditionName, seed));
+                metricsFile = new File(dir, buildLogFileName("metrics"));
                 metricsWriter = new BufferedWriter(new FileWriter(metricsFile));
                 metricsWriter.write("step,time_s,polarization,cohesion,elongation,dog_longitudinal,dog_lateral,dog_state,dog_slow,n_grazing,n_foraging,n_escaping\n");
             }
 
             if (logMovement) {
-                movementFile = new File(dir, String.format("trajectories_%s_seed%d.csv", conditionName, seed));
+                movementFile = new File(dir, buildLogFileName("trajectories"));
                 movementWriter = new BufferedWriter(new FileWriter(movementFile));
                 movementWriter.write("step,agent_id,role,x,y,vx,vy,state\n");
             }
@@ -185,6 +195,11 @@ public class Simulation {
         } catch (IOException e) {
             throw new RuntimeException("Failed to initialize simulation log files", e);
         }
+    }
+
+    private String buildLogFileName(String logType) {
+        String name = logName.isEmpty() ? conditionName : logName;
+        return String.format("%s_%s_seed%d.csv", logType, name, seed);
     }
 
     /**
@@ -214,6 +229,10 @@ public class Simulation {
         stepCount++;
         elapsedTime = stepCount * dt;
 
+        if (enableDog && dog == null && elapsedTime >= delayDogApparition) {
+            initializeDog(computeFlockBarycenter());
+        }
+
         if (stepCount % logIntervalSteps == 0) {
             recordLogs();
         }
@@ -222,7 +241,8 @@ public class Simulation {
         Vector barycenter = computeFlockBarycenter();
         double lDrive = parameters.getDouble("dog.l_drive", 7.48);
         // We end if we reached the target of the end of available time
-        if (elapsedTime >= maxTimeSec || (enableDog && barycenter.distanceTo(targetPosition) <= lDrive)) {
+        if (elapsedTime >= maxTimeSec
+                || (enableDog && dog != null && barycenter.distanceTo(targetPosition) <= lDrive)) {
             finished = true;
             closeLoggers();
         }
@@ -390,7 +410,7 @@ public class Simulation {
      * updating the dog and stops applying the dog-repulsion term (dogPos = null).
      */
     public void setDogEnabled(boolean enabled) {
-        this.enableDog = enabled;
+        this.enableDog = dogAllowed && enabled;
     }
 
     public boolean isDogEnabled() { return enableDog; }

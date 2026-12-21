@@ -41,6 +41,15 @@
     "show_cohesion": true,
     "show_elongation": true,
     "show_dog_metrics": true,
-    "show_states": true
+    "show_states": true,
+    "show_vitals": true
+  },
+  "display": {
+    "hunger_low_color":  "#D6E4F7",
+    "hunger_high_color": "#0D2E6B",
+    "health_low_color":  "#F5C9C9",
+    "health_high_color": "#6B0D0D",
+    "age_low_color":     "#E4EED2",
+    "age_high_color":    "#2E4D0D"
   }
 }

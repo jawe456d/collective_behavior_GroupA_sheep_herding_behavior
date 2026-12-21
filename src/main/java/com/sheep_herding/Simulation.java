@@ -177,7 +177,8 @@ public class Simulation {
             if (logMovement) {
                 movementFile = new File(dir, String.format("trajectories_%s_seed%d.csv", conditionName, seed));
                 movementWriter = new BufferedWriter(new FileWriter(movementFile));
-                movementWriter.write("step,agent_id,role,x,y,vx,vy,state\n");
+                //movementWriter.write("step,agent_id,role,x,y,vx,vy,state\n");
+                movementWriter.write("step,agent_id,role,x,y,vx,vy,state,hunger,health,age_years\n");
             }
 
             // Record initial t = 0 snapshot
@@ -340,14 +341,15 @@ public class Simulation {
         for (int i = 0; i < flock.size(); i++) {
             Sheep s = flock.get(i);
             movementWriter.write(String.format(Locale.US,
-                    "%d,%d,sheep,%.4f,%.4f,%.5f,%.5f,%d\n",
+                    "%d,%d,sheep,%.4f,%.4f,%.5f,%.5f,%d,%.4f,%.4f,%.4f\n",
                     stepCount, i, s.getPosition().x, s.getPosition().y,
-                    s.getDirection().x, s.getDirection().y, s.getState()));
+                    s.getDirection().x, s.getDirection().y, s.getState(),
+                    s.getHunger(), s.getHealth(), s.getAgeYears()));
         }
 
         if (enableDog && dog != null) {
             movementWriter.write(String.format(Locale.US,
-                    "%d,%d,dog,%.4f,%.4f,%.5f,%.5f,%d\n",
+                    "%d,%d,dog,%.4f,%.4f,%.5f,%.5f,%d,0.0000,0.0000,0.0000\n",
                     stepCount, flock.size(), dog.getPosition().x, dog.getPosition().y,
                     dog.e.x, dog.e.y, dog.q));
         }

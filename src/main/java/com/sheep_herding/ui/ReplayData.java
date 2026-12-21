@@ -14,15 +14,14 @@ public class ReplayData {
         public final double x, y;
         public final double vx, vy;
         public final int state;
+        public final double hunger, health, age;
 
-        public AgentSnapshot(int agentId, String role, double x, double y, double vx, double vy, int state) {
+        public AgentSnapshot(int agentId, String role, double x, double y, double vx, double vy, int state,
+                             double hunger, double health, double age) {
             this.agentId = agentId;
             this.role = role;
-            this.x = x;
-            this.y = y;
-            this.vx = vx;
-            this.vy = vy;
-            this.state = state;
+            this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.state = state;
+            this.hunger = hunger; this.health = health; this.age= age;
         }
     }
 
@@ -82,10 +81,14 @@ public class ReplayData {
                 double vy = Double.parseDouble(p[6].trim());
                 int state = Integer.parseInt(p[7].trim());
 
+                double hunger   = (p.length > 8)  ? Double.parseDouble(p[8].trim())  : 0.0;
+                double health   = (p.length > 9)  ? Double.parseDouble(p[9].trim())  : 1.0;
+                double age = (p.length > 10) ? Double.parseDouble(p[10].trim()) : 0.0;
+
                 framesByStep.computeIfAbsent(step, k -> {
                     steps.add(k);
                     return new ArrayList<>();
-                }).add(new AgentSnapshot(agentId, role, x, y, vx, vy, state));
+                }).add(new AgentSnapshot(agentId, role, x, y, vx, vy, state, hunger, health, age));
             }
         }
     }

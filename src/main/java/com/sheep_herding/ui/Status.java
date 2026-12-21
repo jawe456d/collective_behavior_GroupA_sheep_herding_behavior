@@ -19,6 +19,7 @@ public class Status {
     private final boolean showDogMetrics;
     private final boolean showStates;
     private boolean dogVisible = true;   // view filter set by the Dog ON/OFF button
+    private final boolean showVitals;
 
     public Status(Params gfxParams) {
         this.visible = gfxParams.getBoolean("status.visible", true);
@@ -32,6 +33,7 @@ public class Status {
         this.showElongation = gfxParams.getBoolean("status.show_elongation", true);
         this.showDogMetrics = gfxParams.getBoolean("status.show_dog_metrics", true);
         this.showStates = gfxParams.getBoolean("status.show_states", true);
+        this.showVitals = gfxParams.getBoolean("status.show_vitals", true);
     }
 
     /** Hides the dog block in the HUD without touching the recorded data. */
@@ -39,7 +41,8 @@ public class Status {
         this.dogVisible = visible;
     }
 
-    public void draw(MyCanvas canvas, ReplayData.MetricsSnapshot m, int frameIndex, int totalFrames) {
+    public void draw(MyCanvas canvas, ReplayData.MetricsSnapshot m, int frameIndex, int totalFrames,
+                     double meanHunger, double meanHealth) {
         if (!visible || m == null) return;
 
         StringBuilder sb = new StringBuilder();
@@ -64,6 +67,11 @@ public class Status {
         if (showStates) {
             sb.append(String.format(Locale.US, "States: G=%d | F=%d | E=%d",
                     m.nGrazing, m.nForaging, m.nEscaping));
+        }
+
+        if (showVitals) {
+            sb.append(String.format(Locale.US, "%nHunger %.2f | Health %.2f (mean)",
+                    meanHunger, meanHealth));
         }
 
         canvas.drawStatusOverlay(sb.toString().trim(), fontSize, textColor, bgColor);

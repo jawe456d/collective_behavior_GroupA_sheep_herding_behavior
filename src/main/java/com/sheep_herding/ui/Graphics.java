@@ -9,16 +9,10 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.Slider;
-import javafx.scene.control.TextField;
+import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
@@ -84,6 +78,12 @@ public class Graphics extends Application {
     private Label runInfoLabel;
     private Slider timelineSlider;
 
+    private SheepColorMode colorMode = SheepColorMode.BEHAVIOR;
+    private Color colorHungerLow, colorHungerHigh;
+    private Color colorHealthLow, colorHealthHigh;
+    private Color colorAgeLow, colorAgeHigh;
+    private double ageMin, ageMax;
+
     // Live re-run state
     private Params simParams;
     private long currentSeed;
@@ -128,6 +128,15 @@ public class Graphics extends Application {
         this.sheepShape = new Graphics_Sheep(gfxParams);
         this.dogShape = new Graphics_Herding_Dog(gfxParams);
         this.statusOverlay = new Status(gfxParams);
+
+        this.colorHungerLow  = Color.web(gfxParams.getString("display.hunger_low_color",  "#D6E4F7"));
+        this.colorHungerHigh = Color.web(gfxParams.getString("display.hunger_high_color", "#0D2E6B"));
+        this.colorHealthLow  = Color.web(gfxParams.getString("display.health_low_color",  "#F5C9C9"));
+        this.colorHealthHigh = Color.web(gfxParams.getString("display.health_high_color", "#6B0D0D"));
+        this.colorAgeLow     = Color.web(gfxParams.getString("display.age_low_color",     "#E4EED2"));
+        this.colorAgeHigh    = Color.web(gfxParams.getString("display.age_high_color",    "#2E4D0D"));
+        this.ageMin = (simParams != null) ? simParams.getDouble("sheep.age_min_years", 1.0) : 1.0;
+        this.ageMax = (simParams != null) ? simParams.getDouble("sheep.age_max_years", 8.0) : 8.0;
 
         double zoomFactor = gfxParams.getDouble("window.zoom_factor", 1.1);
         this.myCanvas = new MyCanvas(winW, winH - 50, fieldX, fieldY, zoomFactor);
@@ -257,16 +266,42 @@ public class Graphics extends Application {
         runBar.setPadding(new Insets(6, 12, 6, 12));
         runBar.setStyle("-fx-background-color: #EAEDE9; -fx-border-color: #BDBDBD; -fx-border-width: 1 0 0 0;");
 
+        ToggleGroup colorGroup = new ToggleGroup();
+        HBox colorBar = new HBox(6);
+        colorBar.setAlignment(Pos.CENTER_LEFT);
+        colorBar.setPadding(new Insets(6, 12, 6, 12));
+        colorBar.setStyle("-fx-background-color: #EAEDE9; -fx-border-color: #BDBDBD; -fx-border-width: 1 0 0 0;");
+        for (SheepColorMode mode : SheepColorMode.values()) {
+            ToggleButton b = new ToggleButton(mode.label);
+            b.setUserData(mode);
+            b.setToggleGroup(colorGroup);
+            b.setSelected(mode == colorMode);
+            colorBar.getChildren().add(b);
+        }
+
+
+        colorGroup.selectedToggleProperty().addListener((obs, oldT, newT) -> {
+            if (newT == null) {                       // never allow "nothing selected"
+                if (oldT != null) oldT.setSelected(true);
+                return;
+            }
+            colorMode = (SheepColorMode) newT.getUserData();
+            renderFrame(currentFrame);
+        });
+
+
         HBox bottomBar = new HBox(10, startButton, stopButton, previousButton, nextButton, timelineSlider);
         bottomBar.setAlignment(Pos.CENTER_LEFT);
         bottomBar.setPadding(new Insets(8, 12, 8, 12));
         bottomBar.setStyle("-fx-background-color: #E0E4DF; -fx-border-color: #BDBDBD; -fx-border-width: 1 0 0 0;");
         updatePlaybackControls();
 
+        VBox topBars = new VBox(runBar, colorBar);
         BorderPane root = new BorderPane();
         root.setCenter(canvasPane);
         root.setBottom(bottomBar);
-        root.setTop(runBar);
+        root.setTop(topBars);
+
 
         Scene scene = new Scene(root, winW, winH);
         primaryStage.setTitle(title);
@@ -379,6 +414,10 @@ public class Graphics extends Application {
                     .set("logging.run_tag", "_ui" + rerunCounter + "_" + tag);
             for (Map.Entry<String, Object> override : overrides.entrySet()) {
                 runParams.set(override.getKey(), override.getValue());
+            }
+
+            if (runParams.getBoolean("simulation.new_seed_on_rerun", true)) {
+                currentSeed = 1 + java.util.concurrent.ThreadLocalRandom.current().nextInt(999_999);
             }
 
             Simulation sim = new Simulation(runParams, currentSeed, true);
@@ -531,10 +570,47 @@ public class Graphics extends Application {
             }
         }
 
+        // draw color for sheep
+        for (ReplayData.AgentSnapshot agent : agents) {
+            if ("dog".equals(agent.role)) {
+                dogShape.draw(myCanvas, agent.x, agent.y, agent.vx, agent.vy, agent.state);
+            } else {
+                sheepShape.draw(myCanvas, agent.x, agent.y, agent.vx, agent.vy, agent.state,
+                        bodyColorFor(agent));
+            }
+        }
+
         // 4. Draw Status metrics panel
         ReplayData.MetricsSnapshot metrics = replayData.getMetricsAtFrame(frameIndex);
-        statusOverlay.draw(myCanvas, metrics, frameIndex, replayData.getFrameCount());
+        double sumHunger = 0.0, sumHealth = 0.0;
+        int nSheep = 0;
+        for (ReplayData.AgentSnapshot a : agents) {
+            if ("sheep".equals(a.role)) {
+                sumHunger += a.hunger;
+                sumHealth += a.health;
+                nSheep++;
+            }
+        }
+        double meanHunger = (nSheep > 0) ? sumHunger / nSheep : 0.0;
+        double meanHealth = (nSheep > 0) ? sumHealth / nSheep : 0.0;
+
+        statusOverlay.draw(myCanvas, metrics, frameIndex, replayData.getFrameCount(),
+                meanHunger, meanHealth);
+        //statusOverlay.draw(myCanvas, metrics, frameIndex, replayData.getFrameCount());
     }
+
+    /** null = keep the configured sheep body colour (Behaviour view). */
+    private Color bodyColorFor(ReplayData.AgentSnapshot agent) {
+        switch (colorMode) {
+            case HUNGER: return colorHungerLow.interpolate(colorHungerHigh, clamp01(agent.hunger));
+            case HEALTH: return colorHealthLow.interpolate(colorHealthHigh, clamp01(agent.health));
+            case AGE:    return colorAgeLow.interpolate(colorAgeHigh,
+                    clamp01((agent.age - ageMin) / Math.max(1e-9, ageMax - ageMin)));
+            default:     return null;
+        }
+    }
+
+    private static double clamp01(double t) { return Math.max(0.0, Math.min(1.0, t)); }
 
     private void drawTrajectoriesUpTo(int endFrame) {
         Map<Integer, List<double[]>> pathsByAgent = new LinkedHashMap<>();

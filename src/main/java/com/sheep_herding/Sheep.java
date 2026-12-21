@@ -63,6 +63,23 @@ public class Sheep extends Entity {
     private Angle nextPhi;
     private int nextState;
 
+    // add the changing paramters
+    private float hunger;
+    private float fear;
+    private float age;
+    private int gender;
+    private float health;
+
+    // Vital dynamics parameters
+    private final double hungerSpeedPenalty;        // speed loss at hunger = 1
+    private final double healthSpeedFloor;          // speed fraction at health = 0
+    private final double hungerBaseRate;            // hunger gained per second at rest
+    private final double hungerRunRate;             // extra hunger per second while escaping
+    private final double hungerGrazingRelief;       // hunger lost per second while grazing
+    private final double starvationThreshold;
+    private final double healthDecayRate;
+    private final double healthRecoveryRate;
+
     private final Random random;
 
     public Sheep(Params parameters, Vector initialPosition, Angle initialHeading, Random random) {
@@ -121,6 +138,23 @@ public class Sheep extends Entity {
         this.nextPhi = this.phi;
         this.nextState = this.q;
 
+        // the parameters
+        this.age = 0.2f  + (random.nextFloat() * 0.3f);
+        this.health = 0.5f  + (random.nextFloat() * 0.5f);
+        this.gender = 1;
+        this.hunger = (random.nextFloat() * 0.3f);
+
+        // ai params :(
+        this.hungerSpeedPenalty   = parameters.getDouble("sheep.hunger_speed_penalty", 0.4);
+        this.healthSpeedFloor     = parameters.getDouble("sheep.health_speed_floor", 0.3);
+        this.hungerBaseRate       = parameters.getDouble("sheep.hunger_base_rate", 0.0015);
+        this.hungerRunRate        = parameters.getDouble("sheep.hunger_run_rate", 0.005);
+        this.hungerGrazingRelief  = parameters.getDouble("sheep.hunger_grazing_relief", 0.004);
+        this.starvationThreshold  = parameters.getDouble("sheep.starvation_threshold", 0.8);
+        this.healthDecayRate      = parameters.getDouble("sheep.health_decay_rate", 0.01);
+        this.healthRecoveryRate   = parameters.getDouble("sheep.health_recovery_rate", 0.005);
+
+
         this.random = random;
     }
 
@@ -130,6 +164,7 @@ public class Sheep extends Entity {
     public void computeNextStep(List<Sheep> allSheep, Vector dogPosition, double dt) {
         List<Sheep> sortedOthers = getSortedOtherSheep(allSheep);
         List<Sheep> perceivedNeighbors = getPerceivedNeighbors(sortedOthers);
+        updateVitals(dt);
 
         this.nextState = evaluateState(perceivedNeighbors, dogPosition, dt);
 
@@ -151,10 +186,35 @@ public class Sheep extends Entity {
 
         Vector desireVector = computeDesireVector(sortedOthers, perceivedNeighbors, dogPosition, this.nextState);
         this.nextPhi = (desireVector.norm() > 1e-9) ? Angle.fromVector(desireVector) : this.phi;
-        this.v = (this.nextState == STATE_ESCAPING) ? this.v_run : this.v_walk;
+        this.v = (this.nextState == STATE_ESCAPING) ? this.v_run : this.v_walk * this.speedFactor();
 
         Vector nextDir = this.nextPhi.toVector();
         this.nextPosition = this.r.add(nextDir.mult(this.v * dt));
+    }
+
+    private void updateVitals(double dt) {
+        // running burns more than resting; grazing replenishes
+        double dh;                                   // hunger change per second
+        if (this.q == STATE_GRAZING) {
+            dh = -this.hungerGrazingRelief;          // head down, eating
+        } else if (this.q == STATE_ESCAPING) {
+            dh = this.hungerBaseRate + this.hungerRunRate;        // running
+        } else {                                     // STATE_FORAGING: walking, searching
+            dh = this.hungerBaseRate + 0.3 * this.hungerRunRate;
+        }
+
+        this.hunger = (float)Math.max(0.0, Math.min(1.0, this.hunger + dh * dt));
+
+        //this.age += dt / (365.25 * 24.0 * 3600.0);   // seconds -> years
+    }
+
+    private double speedFactor() {
+        double ageFactor = 1.0;
+
+        double hungerFactor = 1.0 - hungerSpeedPenalty * hunger;
+        double healthFactor = healthSpeedFloor + (1.0 - healthSpeedFloor) * health;
+
+        return Math.max(0.1, Math.min(1.0, ageFactor * hungerFactor * healthFactor));
     }
 
     /**
@@ -167,6 +227,7 @@ public class Sheep extends Entity {
         this.e = this.phi.toVector();
         this.ve = this.e.mult(this.v);
     }
+
 
     private List<Sheep> getSortedOtherSheep(List<Sheep> allSheep) {
         List<Sheep> others = new ArrayList<>(allSheep.size());
@@ -239,6 +300,7 @@ public class Sheep extends Entity {
             if (countRep > 0) {
                 u = u.add(rep.div(countRep).mult(this.w_rep));
             }
+
         } else if (state == STATE_GRAZING) {
             // circular mean over self + perceived neighbours (respects perceptionRadius)
             double sumCos = this.e.x;
@@ -344,7 +406,7 @@ public class Sheep extends Entity {
         double psi = (random.nextDouble() * 2.0 - 1.0) * this.ginelliEta * Math.PI;
         this.nextPhi = new Angle(meanHeading + psi);
 
-        this.v = this.v_walk;                               // v1 = 0.15 m/s, no rho ramp
+        this.v = this.v_walk * this.speedFactor();                               // v1 = 0.15 m/s, no rho ramp
         this.nextPosition = this.r.add(this.nextPhi.toVector().mult(this.v * dt));
     }
 
@@ -352,4 +414,9 @@ public class Sheep extends Entity {
     public Vector getPosition() { return this.r; }
     public Vector getDirection() { return this.e; }
     public int getState() { return this.q; }
+
+    // return the paramteres
+    public double getHunger()   { return hunger; }
+    public double getHealth()   { return health; }
+    public double getAgeYears() { return age; }
 }

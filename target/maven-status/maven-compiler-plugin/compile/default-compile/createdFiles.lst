@@ -1,6 +1,8 @@
 com/sheep_herding/ui/ReplayData$AgentSnapshot.class
 com/sheep_herding/ui/Status.class
+com/sheep_herding/ui/Graphics$2.class
 com/sheep_herding/ui/MyCanvas.class
+com/sheep_herding/ui/SheepColorMode.class
 com/sheep_herding/Herding_Dog.class
 com/sheep_herding/Main.class
 com/sheep_herding/ui/ReplayData.class

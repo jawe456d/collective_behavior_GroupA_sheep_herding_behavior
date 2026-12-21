@@ -25,24 +25,26 @@ public class Graphics_Sheep implements Graphics_Shape {
 
     @Override
     public void draw(MyCanvas canvas, double x, double y, double vx, double vy, int state) {
+        draw(canvas, x, y, vx, vy, state, bodyColor);
+    }
+
+    public void draw(MyCanvas canvas, double x, double y, double vx, double vy, int state, Color body) {
         double angle = Math.atan2(vy, vx);
         canvas.save();
         canvas.rotate(angle, x, y);
 
-        // 1. Woolly body oval
-        canvas.setFillColor(bodyColor);
+        canvas.setFillColor(body != null ? body : bodyColor);
         canvas.setStrokeColor(outlineColor);
         canvas.setLineWidth(outlineThickness);
         canvas.drawOval(x, y, rx, ry, true);
 
-        // 2. Head oval shifted forward (+X in local frame)
         double headRx = rx * 0.42;
         double headRy = ry * 0.55;
         canvas.setFillColor(headColor);
         canvas.drawOval(x + rx * 0.78, y, headRx, headRy, false);
 
-
-
         canvas.restore();
     }
+
+
 }
